@@ -1,5 +1,60 @@
 # Changelog
 
+## 1.3.14
+
+* **Borg UI 2.4.11.** The `borg-ui` submodule moves from the v2.4.10 release
+  to the v2.4.11 release, 27 commits later (agent 0.1.26). Among them:
+  * **Agent backups go on through a server restart**
+    (karanhudia/borg-ui#1592). A backup, check, prune, compact or archive
+    delete that a managed agent runs is no longer cancelled or marked failed
+    when the Borg UI server restarts, for example when its pod is rescheduled
+    or upgraded: the agent finishes it, and the new server process follows
+    it up and records how it ended, plan runs included.
+  * **Fewer stalls under load.** Requests that wait on Borg or on an agent
+    no longer hold a database connection meanwhile, so many of them at once
+    no longer exhaust the connection pool and block logins and other calls
+    (karanhudia/borg-ui#1579, #1609).
+  * **Scheduled backups.** The limit on scheduled backups counts every
+    scheduled run, the scheduler decides on what the database holds when a
+    run starts, and the first licensing lookup no longer races
+    (karanhudia/borg-ui#1577, #1578, #1580). Agent jobs go only to an
+    agent's current connection (karanhudia/borg-ui#1588).
+  * **A dry-run prune on a Borg 1 agent repository works**; Borg 1 refuses
+    `--stats` together with `--dry-run` (karanhudia/borg-ui#1593).
+  * **Log retention keeps the logs the log save policy still shows**
+    (karanhudia/borg-ui#1589).
+  * **A plan created from a repository takes over its trigger mode and
+    availability settings** (karanhudia/borg-ui#1594); availability checks
+    can run up to every 365 days (karanhudia/borg-ui#1606).
+  * **Clearer errors.** More Borg refusals that are fixed on the host (no
+    Borg, a failed login, a path not in the archive, an untrusted
+    certificate, a host that cannot be reached) answer with a status that
+    names the cause instead of 500, and every response carries an
+    `X-Request-ID` (karanhudia/borg-ui#1604).
+  * **MCP manage tools** (beta, off by default): a manage connection can set
+    up repositories, plans, schedules and more. A repository passphrase that
+    Borg UI generates never passes through the AI; an admin reveals it once
+    in the web UI (karanhudia/borg-ui#1585).
+  * **"This machine"** (karanhudia/borg-ui#1587), a new plan that an admin
+    sets up by hand to back up the host Borg UI runs on and Borg UI itself.
+    In this chart that host is the server pod, not a node: the plan would
+    back up the pod's own folders, hourly, into a repository on the Borg UI
+    data volume. The chart's node and cluster backups are what protect the
+    nodes; nothing is set up unless an admin does so.
+  * SSH connection pickers show the SSH key's name, and tooltips open above
+    their target.
+* **Two database migrations**, applied on startup: `repositories` gains
+  `passphrase_unsaved` (boolean, default false) and `backup_plans` and
+  `repositories` gain `system_role` (empty by default, unique). The Alembic
+  head moves from a9e3c7b1d5f2 to b4d8f2a6c1e9. Borg UI refuses to start on
+  a database a newer release has migrated: going back to 1.3.13 needs the
+  database backup from before the upgrade.
+* **Agent 0.1.26.** Agents on 0.1.25 or older are offered the upgrade; the
+  chart's own agents get it with the new image.
+* **rclone 1.76.0 in the Borg UI images.** Borg UI's runtime base moves from
+  rclone 1.75.2 to 1.76.0 (revision 4), the version the agent image has
+  had since 1.3.5.
+
 ## 1.3.13
 
 * **Borg UI 2.4.10.** The pin stays (agent 0.1.25, no database change).
