@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.15
+
+* **Borg UI 2.4.11.** The pin stays (agent 0.1.26, no database change).
+* **Alpine package fixes in the agent image.** The image is built anew
+  and upgrades its base image's packages: OpenSSL (openssl, libssl3 and
+  libcrypto3) moves from 3.5.9-r1 to 3.5.10-r0, which fixes
+  CVE-2026-124709, HIGH. Upgrading is recommended.
+
+### Project and CI
+
+* **CVE-2026-97054 is off the accepted list.** The Trivy database now rates
+  it MEDIUM, below the gate of the daily scan.
+
 ## 1.3.14
 
 * **Borg UI 2.4.11.** The `borg-ui` submodule moves from the v2.4.10 release
