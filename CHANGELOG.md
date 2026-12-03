@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+* **The agent's MySQL client from the image of 2026-12-02.** The official
+  `mysql:8.4.13` image was built anew once more on 2026-12-02. The client
+  stays 8.4.13.1 on Oracle Linux 9.9, and the libraries the agent image
+  takes along with it are unchanged (glibc 2.34-290, OpenSSL 3.5.9-1,
+  libstdc++ and libgcc 11.5.0-15): `mysql` and `mysqldump` are the same
+  files as before.
+
 ## 1.3.15
 
 * **Borg UI 2.4.11.** The pin stays (agent 0.1.26, no database change).
