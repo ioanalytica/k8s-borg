@@ -1,7 +1,16 @@
 # Changelog
 
-## Unreleased
+## 1.3.16
 
+* **Borg UI 2.4.11.** The pin stays (agent 0.1.26, no database change).
+* **Debian package fixes in the Borg UI images.** The runtime base is built
+  anew and upgrades its Debian 13 packages: OpenSSL (openssl, libssl3t64 and
+  openssl-provider-legacy) moves from 3.5.9-1~deb13u1 to 3.5.10-1~deb13u1,
+  which fixes CVE-2026-107494 and CVE-2026-124709, both HIGH. Upgrading is
+  recommended. The server image keeps its tag `2.4.11`, and
+  `borgUI.image.pullPolicy` defaults to `IfNotPresent`: a node that already
+  holds that image keeps the old one until it pulls the image again, for
+  example with `borgUI.image.pullPolicy: Always` for the upgrade.
 * **The agent's MySQL client from the image of 2026-12-02.** The official
   `mysql:8.4.13` image was built anew once more on 2026-12-02. The client
   stays 8.4.13.1 on Oracle Linux 9.9, and the libraries the agent image
