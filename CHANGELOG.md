@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Project and CI
+
+* **The daily CVE scan runs Trivy 0.77.0.** trivy-action's default was
+  Trivy 0.70.0 of April; the version is pinned now, and Renovate keeps it
+  current.
+
 ## 1.3.16
 
 * **Borg UI 2.4.11.** The pin stays (agent 0.1.26, no database change).
