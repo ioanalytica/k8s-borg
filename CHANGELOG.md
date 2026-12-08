@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+* **The agent's MySQL client from the image of 2026-12-07.** The official
+  `mysql:8.4.13` image was built anew once more on 2026-12-07. The client
+  stays 8.4.13.1 on Oracle Linux 9.9, and glibc 2.34-290 and OpenSSL 3.5.9-1
+  stay as they were; libstdc++ and libgcc, which the agent image takes along
+  with it, move from 11.5.0-15 to 11.5.0-17.
+
 ### Project and CI
 
 * **The daily CVE scan runs Trivy 0.77.0.** trivy-action's default was
