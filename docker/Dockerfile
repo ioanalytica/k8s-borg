@@ -55,7 +55,7 @@ ARG PYTHON_VERSION=3.12
 # the official image's multi-arch index digest: a bump changes both lines.
 # renovate: datasource=docker depName=mysql
 ARG MYSQL_VERSION=8.4.13
-ARG MYSQL_IMAGE_DIGEST=sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
+ARG MYSQL_IMAGE_DIGEST=sha256:32e5836cf9530d670b55a27114f647c7d6bca27efacb87b47f83b41e7362c378
 
 FROM python:${PYTHON_VERSION}-alpine AS borg-builder
 
