@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* **rclone 1.76.1 in the agent image**, moved from 1.76.0.
 * **PostgreSQL is supported up to version 18.** PostgreSQL 19 is not
   supported, as a server or as the client; README and documentation say so.
   The image's base, `python:3.12-alpine`, moved to Alpine 3.25, where the
