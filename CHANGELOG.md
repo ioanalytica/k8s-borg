@@ -1,8 +1,50 @@
 # Changelog
 
-## Unreleased
+## 1.3.17
 
-* **rclone 1.76.1 in the agent image**, moved from 1.76.0.
+* **Borg UI 2.4.12.** The `borg-ui` submodule moves from the v2.4.11 release
+  to the v2.4.12 release, 82 commits later (agent 0.1.27). Among them:
+  * **Universal search** (karanhudia/borg-ui#1692, #1693, #1695, #1699): a
+    search page and a header box find a file name across every repository's
+    archives, with the file's history, and small text files can be viewed
+    and compared between archives. The search index is filled by a
+    background task after the start, not by the upgrade; on PostgreSQL it
+    uses the `pg_trgm` extension where the database allows it, and without
+    it search falls back to a slower scan.
+  * **Restore hooks and plan scripts on the source host**: repositories get
+    pre-restore and post-restore hooks (karanhudia/borg-ui#1625), and a
+    plan's scripts can run on the host the backup reads
+    (karanhudia/borg-ui#1611).
+  * **"This machine"** gains a dashboard card, a recovery kit and a restore
+    of Borg UI from its own backups (karanhudia/borg-ui#1614, #1622, #1630).
+    In this chart that host is still the server pod, not a node.
+  * **MCP and MQTT are out of beta** (karanhudia/borg-ui#1703, #1705). An
+    installation that had MQTT switched on with its beta switch off is
+    switched off by the upgrade instead of starting to publish.
+  * **Agent work through a server restart and cancels**: restores, restore
+    checks and post-backup and post-restore hooks on an agent go on through
+    a server restart, and cancelled or interrupted agent jobs end with the
+    right result (karanhudia/borg-ui#1650, #1651, #1655, #1671, #1684,
+    #1696, among others).
+  * **SSH to Windows hosts**: keys deploy to Windows OpenSSH hosts, and a
+    Windows PC preset sets them up (karanhudia/borg-ui#1687, #1689).
+  * Backend dependency updates, among them cryptography 51.0.1, FastAPI
+    0.165.1, SQLAlchemy 2.1.10 and uvicorn 0.55.0.
+* **Eight database migrations**, applied on startup. The Alembic head moves
+  from b4d8f2a6c1e9 to d4f7b2a9c6e1. On SQLite, the tables that had lost
+  `AUTOINCREMENT` are rebuilt with it, so a new row can no longer take the
+  id of a deleted one (`archive_changes`, the largest table, is left as it
+  is). Borg UI refuses to start on a database a newer release has migrated:
+  going back to 1.3.16 needs the database backup from before the upgrade.
+* **Agent 0.1.27.** Agents on 0.1.26 or older are offered the upgrade; the
+  chart's own agents get it with the new image.
+* **Package fixes in the rebuilt images.** The Borg UI images upgrade glibc
+  to 2.41-12+deb13u6 (CVE-2026-136270, HIGH), and the agent image, now on
+  Alpine 3.25, has SQLite 3.54.1 (CVE-2026-119373, CVE-2026-119374 and
+  CVE-2026-119379, HIGH). Upgrading is recommended.
+* **rclone 1.76.1 in the agent image**, moved from 1.76.0. The Borg UI
+  images keep 1.76.0 until Borg UI's runtime base moves to it
+  (karanhudia/borg-ui#1710).
 * **PostgreSQL is supported up to version 18.** PostgreSQL 19 is not
   supported, as a server or as the client; README and documentation say so.
   The image's base, `python:3.12-alpine`, moved to Alpine 3.25, where the
