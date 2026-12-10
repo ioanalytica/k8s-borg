@@ -242,6 +242,9 @@ FROM python:${PYTHON_VERSION}-alpine AS agent
 # `apk upgrade` first: `apk add` leaves the packages the base image came with
 # at the versions it was built with, and a fix Alpine has published reaches
 # them only with the base image's next rebuild (krb5-libs, there for libtirpc).
+#
+# The PostgreSQL client is named by its major version: `postgresql-client`
+# follows Alpine's newest PostgreSQL, and the project stays on PostgreSQL 18.
 # hadolint ignore=DL3017,DL3018
 RUN apk upgrade --no-cache \
     && apk add --no-cache \
@@ -252,7 +255,7 @@ RUN apk upgrade --no-cache \
         tzdata \
         rsync \
         curl \
-        postgresql-client \
+        postgresql18-client \
         mariadb-client \
         mongodb-tools \
         mariadb-connector-c \

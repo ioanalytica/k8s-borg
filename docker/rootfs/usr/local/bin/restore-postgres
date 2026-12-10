@@ -146,7 +146,7 @@ DROP DATABASE IF EXISTS :"name" WITH (FORCE);
 EOF
 }
 
-# The image's pg_restore is the newest PostgreSQL's. PostgreSQL does not
+# The image's pg_restore is PostgreSQL 18's. PostgreSQL does not
 # promise that its output loads into an older server, and two statements do
 # not:
 #   - SET transaction_timeout = 0 (server < 17), sent on every connection:
