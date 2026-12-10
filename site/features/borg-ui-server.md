@@ -92,6 +92,14 @@ This covers the server only. Usage analytics and the error reports of the web
 interface go from the browser to the same ingest and follow each user's own
 analytics preference; there is no instance-wide switch for them.
 
+## "This machine" {#this-machine}
+
+Borg UI's "This machine" backs up the host Borg UI runs on, together with
+Borg UI's own database. The server pod mounts no host root, so the chart always
+sets `THIS_MACHINE_ENABLED=false`: the dashboard card, the first-start welcome
+and the recovery kit are not shown, and an empty install opens Quick Start.
+The nodes are backed up by the [node backup](/features/node-backups) instead.
+
 ## Extra server env (`borgUI.extraEnv`) {#extra-server-env}
 
 Server settings the chart has no value for can be set as a list of EnvVar
@@ -109,7 +117,7 @@ borgUI:
 
 A chart value always wins: a name the chart already sets for the current values
 (`TZ`, `PUBLIC_BASE_URL`, `ENABLE_STARTUP_LICENSE_SYNC`, `ERROR_REPORTING_ENABLED`,
-`REDIS_*`, `DB_*`, …) fails the render, as does a name listed twice, because
+`THIS_MACHINE_ENABLED`, `REDIS_*`, `DB_*`, …) fails the render, as does a name listed twice, because
 Kubernetes keeps only the last of two entries with one name.
 Set those through their chart values. Because the extra entries come last, their
 values can refer to the chart's as `$(NAME)`.

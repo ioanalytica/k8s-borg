@@ -2,7 +2,8 @@
 #
 # The Borg UI server's env: borgUI.errorReporting.enabled is always rendered as
 # ERROR_REPORTING_ENABLED, so the release overrides the image default either
-# way. borgUI.extraEnv is appended after the chart's env and may not repeat a
+# way. THIS_MACHINE_ENABLED is always "false": the pod mounts no host root for
+# Borg UI's "This machine" to protect. borgUI.extraEnv is appended after the chart's env and may not repeat a
 # name the chart sets, nor one of its own.
 
 setup() {
@@ -65,10 +66,16 @@ extra() {
   [[ "$output" == *"borgUI.errorReporting.enabled must be true or false"* ]] || fail "$output"
 }
 
+@test "this machine: always rendered as \"false\"" {
+  run ui_env '.[] | select(.name == "THIS_MACHINE_ENABLED") | .value | tag + " " + .'
+  [ "$status" -eq 0 ] || fail "$output"
+  [ "$output" = "!!str false" ] || fail "got $output"
+}
+
 @test "extraEnv: empty by default, the chart's env unchanged" {
   run ui_env '[.[].name] | join(",")'
   [ "$status" -eq 0 ] || fail "$output"
-  [ "$output" = "TZ,PUBLIC_BASE_URL,INITIAL_ADMIN_PASSWORD,ENABLE_STARTUP_LICENSE_SYNC,ACTIVATION_SERVICE_URL,ERROR_REPORTING_ENABLED" ] || fail "got $output"
+  [ "$output" = "TZ,PUBLIC_BASE_URL,INITIAL_ADMIN_PASSWORD,ENABLE_STARTUP_LICENSE_SYNC,ACTIVATION_SERVICE_URL,ERROR_REPORTING_ENABLED,THIS_MACHINE_ENABLED" ] || fail "got $output"
 }
 
 @test "extraEnv: appended after the chart's env, value and valueFrom kept" {

@@ -618,6 +618,10 @@ The env the chart sets on the Borg UI server container.
   value: {{ .Values.borgUI.licensing.activationServiceUrl | quote }}
 - name: ERROR_REPORTING_ENABLED
   value: {{ include "k8s-borg.ui.errorReportingEnabled" . | quote }}
+# "This machine" protects the host Borg UI runs on. The server pod mounts no
+# host root, so there is nothing for it to protect: the feature is not offered.
+- name: THIS_MACHINE_ENABLED
+  value: "false"
 {{- with .Values.borgUI.licensing.activationPublicKey }}
 - name: ACTIVATION_PUBLIC_KEY
   value: {{ . | quote }}
