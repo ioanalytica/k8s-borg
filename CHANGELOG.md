@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+* **PostgreSQL is supported up to version 18.** PostgreSQL 19 is not
+  supported, as a server or as the client; README and documentation say so.
+  The image's base, `python:3.12-alpine`, moved to Alpine 3.25, where the
+  unversioned `postgresql-client` is PostgreSQL 19; the image now installs
+  `postgresql18-client` (18.7), as before. pg_dump 19's custom-format dumps
+  of a slightly changed database deduplicated in Borg to about 60 % new
+  data, against about 25 % with pg_dump 18.
+* **The agent image is built on Alpine 3.25** (3.24 before), the base image
+  `python:3.12-alpine` has moved to it.
 * **The agent's MySQL client from the image of 2026-12-07.** The official
   `mysql:8.4.13` image was built anew once more on 2026-12-07. The client
   stays 8.4.13.1 on Oracle Linux 9.9, and glibc 2.34-290 and OpenSSL 3.5.9-1
