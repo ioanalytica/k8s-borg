@@ -68,7 +68,7 @@ jobs:
       # GitHub API and silently falls back to an old Helm 3 when that fails.
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
-          version: v4.3.2
+          version: v4.3.3
       - run: helm lint ./chart
 
   shellcheck:
@@ -125,7 +125,7 @@ jobs:
       # GitHub API and silently falls back to an old Helm 3 when that fails.
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
-          version: v4.3.2
+          version: v4.3.3
       - run: bats --print-output-on-failure tests/
 
   # End-to-end against real Borg repositories, inside the agent image. Slower

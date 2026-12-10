@@ -83,7 +83,7 @@ jobs:
       # GitHub API and silently falls back to an old Helm 3 when that fails.
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
-          version: v4.3.2
+          version: v4.3.3
       # The k3d the page is tested with, checked against the sums the release
       # publishes. The k3s is the image the page's step 1 names: k3d's own
       # default depends on how k3d was built.
