@@ -51,6 +51,13 @@ the gzipped ones before 1.1.9. A dump that fails fails the backup and leaves
 the previous dump of that database in place; the dump of a database that no
 longer exists stays in the directory.
 
+## PostgreSQL versions
+
+PostgreSQL is supported up to version 18: servers 13 to 18, which the dumps
+and restores are tested against. PostgreSQL 19 is not supported, neither as
+a server nor as the client: the image carries PostgreSQL 18's `pg_dump`,
+`pg_dumpall` and `pg_restore`.
+
 ::: tip Restore
 Restoring the dumps is described under [Restore](/operations/restore#databases).
 :::

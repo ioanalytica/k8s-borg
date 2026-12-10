@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-* **The agent's PostgreSQL client stays on PostgreSQL 18.** The image's
-  base, `python:3.12-alpine`, moved to Alpine 3.25, where the unversioned
-  `postgresql-client` is PostgreSQL 19. The image now installs
+* **PostgreSQL is supported up to version 18.** PostgreSQL 19 is not
+  supported, as a server or as the client; README and documentation say so.
+  The image's base, `python:3.12-alpine`, moved to Alpine 3.25, where the
+  unversioned `postgresql-client` is PostgreSQL 19; the image now installs
   `postgresql18-client` (18.7), as before. pg_dump 19's custom-format dumps
   of a slightly changed database deduplicated in Borg to about 60 % new
   data, against about 25 % with pg_dump 18.

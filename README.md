@@ -122,8 +122,9 @@ flowchart LR
     against the bucket listing. A bucket whose mount misses objects is mounted
     again; if objects are still missing, a CronJob run fails (the rest is
     archived anyway), and a Borg UI backup plan ends with a warning.
-  - Database dumps of MariaDB, MySQL and Percona Server 8.4, PostgreSQL (the
-    whole instance, roles included), MongoDB, and Redis and Valkey (RDB
+  - Database dumps of MariaDB, MySQL and Percona Server 8.4, PostgreSQL up to
+    18 (the whole instance, roles included; PostgreSQL 19 is not supported),
+    MongoDB, and Redis and Valkey (RDB
     snapshots, standalone and cluster). Credentials come from a static
     config, an existing Secret, or the Secret a database operator created in
     the database's namespace. The dumps are not compressed, so Borg
