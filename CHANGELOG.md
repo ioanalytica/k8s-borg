@@ -1,7 +1,17 @@
 # Changelog
 
-## 1.3.17
+## 1.4.0
 
+1.4.0 was prepared as 1.3.17 (prerelease 1.3.17-rc.1). It became a minor
+release because the chart now turns Borg UI's "This machine" off; 1.3.17 is
+not released.
+
+* **Borg UI's "This machine" is turned off** (karanhudia/borg-ui#1714). It
+  backs up the host Borg UI runs on, and the server pod mounts no host root,
+  so the chart always sets `THIS_MACHINE_ENABLED=false`: no dashboard card,
+  no first-start welcome and no recovery kit; an empty install opens Quick
+  Start. A "This machine" plan set up under 1.3.17-rc.1 stays an ordinary
+  plan and keeps running; delete it in the UI if it is not wanted.
 * **Borg UI 2.4.12.** The `borg-ui` submodule moves from the v2.4.11 release
   to the v2.4.12 release, 82 commits later (agent 0.1.27). Among them:
   * **Universal search** (karanhudia/borg-ui#1692, #1693, #1695, #1699): a
@@ -17,7 +27,7 @@
     (karanhudia/borg-ui#1611).
   * **"This machine"** gains a dashboard card, a recovery kit and a restore
     of Borg UI from its own backups (karanhudia/borg-ui#1614, #1622, #1630).
-    In this chart that host is still the server pod, not a node.
+    The chart turns it off, see above.
   * **MCP and MQTT are out of beta** (karanhudia/borg-ui#1703, #1705). An
     installation that had MQTT switched on with its beta switch off is
     switched off by the upgrade instead of starting to publish.
@@ -30,6 +40,21 @@
     Windows PC preset sets them up (karanhudia/borg-ui#1687, #1689).
   * Backend dependency updates, among them cryptography 51.0.1, FastAPI
     0.165.1, SQLAlchemy 2.1.10 and uvicorn 0.55.0.
+* **Pinned past v2.4.12, for 1.4.0-rc.1.** The `borg-ui` submodule points at
+  `io/integration-1.4.0` on the ioanalytica/borg-ui fork: v2.4.12, three
+  later upstream commits (among them karanhudia/borg-ui#1711, a repository
+  path under a read-only parent can be used when the directory already
+  exists), and three pull requests that are approved but not merged upstream
+  yet. The UI image is `2.4.12-11-gfb91f84c3`; the agent stays 0.1.27, its
+  code is unchanged. 1.4.0 itself pins upstream again once the pull requests
+  are merged.
+  * **A pod is recognised as a container** (karanhudia/borg-ui#1713). Borg UI
+    took a pod, which has no `/.dockerenv`, for a native install and its own
+    filesystem for the host's.
+  * **A remote backup stops the Borg on the source host when its ssh
+    connection ends** (karanhudia/borg-ui#1704), for example on a cancel or
+    a server restart, instead of leaving it running and holding the
+    repository lock.
 * **Eight database migrations**, applied on startup. The Alembic head moves
   from b4d8f2a6c1e9 to d4f7b2a9c6e1. On SQLite, the tables that had lost
   `AUTOINCREMENT` are rebuilt with it, so a new row can no longer take the
