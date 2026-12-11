@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.4.1
+
+* **Borg UI pinned six commits past 1.4.0's pin.** The `borg-ui` submodule
+  moves from `io/integration-1.4.0` to `io/integration-1.4.1` on the
+  ioanalytica/borg-ui fork: the same upstream commit and the same three pull
+  requests as in 1.4.0, plus three more that are approved but not merged
+  upstream yet. The UI image is `2.4.12-17-g02ba9b9a7`; the agent stays
+  0.1.27, its code is unchanged. No database migration.
+  * **rclone 1.76.1 in the Borg UI images** (karanhudia/borg-ui#1710), a
+    security release built with Go 1.27.5; the agent image has had it since
+    1.4.0. The runtime base is built anew with it. Upgrading is recommended.
+  * **A database password that needs quoting in a URL no longer stops the
+    start** (karanhudia/borg-ui#1715). With PostgreSQL and a `@`, `:`, `/`,
+    `%` or `+` in the password or the user name, the database upgrade at
+    startup failed with "invalid interpolation syntax".
+  * **"This machine" can back up and restore Borg UI's state on PostgreSQL**
+    (karanhudia/borg-ui#1716). The chart keeps "This machine" turned off, so
+    an install sees no change.
+
 ## 1.4.0
 
 1.4.0 was prepared as 1.3.17 (prerelease 1.3.17-rc.1). It became a minor

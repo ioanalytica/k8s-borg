@@ -1374,7 +1374,7 @@
                 "string",
                 "number"
               ],
-              "default": "2.4.12-11-gfb91f84c3"
+              "default": "2.4.12-17-g02ba9b9a7"
             },
             "pullPolicy": {
               "description": "Borg UI server image pull policy",
