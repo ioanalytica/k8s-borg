@@ -265,9 +265,10 @@ jobs:
     needs: [agent, runtime-base, server, chart]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-26.04
-    # Signing and verifying take seconds; an unreachable Sigstore service must
-    # not hold the release run for GitHub's six hours.
-    timeout-minutes: 10
+    # Signing and verifying take seconds, the retries below a few minutes at
+    # most; an unreachable Sigstore service must not hold the release run for
+    # GitHub's six hours.
+    timeout-minutes: 15
     permissions:
       packages: write        # cosign stores each signature next to its artifact
       id-token: write        # the token Fulcio issues the signing certificate for
@@ -280,8 +281,11 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # Verified right away with the command README.md gives users, so a
-      # release cannot publish signatures that check fails on.
+      # One artifact a call, so that an entry the transparency log refuses is
+      # tried again alone: cosign gives up within seconds, and with all four in
+      # one call a single refusal failed the job. Verified right away with the
+      # command README.md gives users, so a release cannot publish signatures
+      # that check fails on.
       - name: Sign by digest
         env:
           AGENT: ${{ env.REGISTRY }}/${{ env.OWNER }}/k8s-borg@${{ needs.agent.outputs.digest }}
@@ -289,7 +293,17 @@ jobs:
           SERVER: ${{ env.REGISTRY }}/${{ env.OWNER }}/k8s-borg-ui@${{ needs.server.outputs.digest }}
           CHART: ${{ env.REGISTRY }}/${{ env.OWNER }}/charts/k8s-borg@${{ needs.chart.outputs.digest }}
         run: |
-          cosign sign --yes "$AGENT" "$RUNTIME_BASE" "$SERVER" "$CHART"
+          for ref in "$AGENT" "$RUNTIME_BASE" "$SERVER" "$CHART"; do
+            try=1
+            until cosign sign --yes "$ref"; do
+              if [ "$try" -ge 6 ]; then
+                echo "::error::signing $ref failed $try times"
+                exit 1
+              fi
+              try=$((try + 1))
+              sleep 20
+            done
+          done
           cosign verify "$AGENT" "$RUNTIME_BASE" "$SERVER" "$CHART" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
             --certificate-identity-regexp "$SIGNER" >/dev/null
