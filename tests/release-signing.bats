@@ -25,6 +25,37 @@ digest_var() {
 }
 signed_var() { digest_var "$1" "$2"; }
 
+# signed_refs — what the sign step's loop hands to cosign sign, one after the
+# other.
+signed_refs() { sign_step | sed -n 's/^ *for ref in \(.*\); do$/\1/p'; }
+
+# sign_fixture — the sign step's script and a stub cosign for it: sign fails
+# for the references in $FIX/refuse as often as the number beside them says,
+# every call is logged. sleep is a stub too.
+sign_fixture() {
+  local bin="$BATS_TEST_TMPDIR/bin"
+  mkdir -p "$bin" "$BATS_TEST_TMPDIR/fix"
+  wf_run "$BUILD_WF" 'name: Sign by digest' >"$BATS_TEST_TMPDIR/sign.sh"
+  [ -s "$BATS_TEST_TMPDIR/sign.sh" ] || fail "no sign script found"
+  cat >"$bin/cosign" <<'SH'
+#!/usr/bin/env bash
+echo "$*" >>"$FIX/cosign.log"
+[ "$1" = sign ] || exit 0
+ref="${*: -1}"
+left="$(awk -v ref="$ref" '$1 == ref { print $2 }' "$FIX/refuse")"
+[ "${left:-0}" -gt 0 ] || exit 0
+awk -v ref="$ref" '$1 == ref { $2 = $2 - 1 } { print }' "$FIX/refuse" >"$FIX/refuse.new"
+mv "$FIX/refuse.new" "$FIX/refuse"
+exit 1
+SH
+  printf '#!/usr/bin/env bash\necho "$*" >>"$FIX/sleep.log"\n' >"$bin/sleep"
+  chmod +x "$bin/cosign" "$bin/sleep"
+  export FIX="$BATS_TEST_TMPDIR/fix" PATH="$bin:$PATH"
+  export AGENT=a@sha256:1 RUNTIME_BASE=b@sha256:2 SERVER=s@sha256:3 CHART=c@sha256:4 SIGNER=signer
+  : >"$FIX/refuse"
+  : >"$FIX/sleep.log"
+}
+
 # needs_of JOB — the jobs JOB of build.yml waits for, one a line.
 needs_of() {
   wf_job "$BUILD_WF" "$1" | awk '
@@ -207,7 +238,7 @@ JSON
 @test "every image and the chart are signed by the digest they were pushed under" {
   local needs j path var sign verify
   needs="$(wf_job "$BUILD_WF" sign | sed -n 's/^    needs: \[\(.*\)\]$/\1/p' | tr -d ' ' | tr ',' '\n')"
-  sign="$(sign_step | grep -E '^ +cosign sign --yes ')"
+  sign="$(signed_refs)"
   verify="$(sign_step | grep -E '^ +cosign verify ')"
   for j in $(wf_image_jobs "$BUILD_WF") chart; do
     if [ "$j" = chart ]; then
@@ -339,6 +370,35 @@ SH
     || fail "another job can write to the repository: $output"
 }
 
+@test "a refused signature is tried again alone, and the rest is signed and verified" {
+  sign_fixture
+  echo 's@sha256:3 2' >"$FIX/refuse"
+  run bash -e "$BATS_TEST_TMPDIR/sign.sh"
+  [ "$status" -eq 0 ] || fail "$output"
+  [ "$(grep -c '^sign ' "$FIX/cosign.log")" -eq 6 ] || fail "calls: $(cat "$FIX/cosign.log")"
+  [ "$(grep -c '^sign --yes s@sha256:3$' "$FIX/cosign.log")" -eq 3 ] || fail "calls: $(cat "$FIX/cosign.log")"
+  for ref in a@sha256:1 b@sha256:2 c@sha256:4; do
+    [ "$(grep -c "^sign --yes $ref\$" "$FIX/cosign.log")" -eq 1 ] || fail "$ref: $(cat "$FIX/cosign.log")"
+  done
+  [ "$(wc -l <"$FIX/sleep.log")" -eq 2 ] || fail "waits: $(cat "$FIX/sleep.log")"
+  # Verified once, after the last signature, all four.
+  [ "$(grep -c '^verify ' "$FIX/cosign.log")" -eq 1 ] || fail "calls: $(cat "$FIX/cosign.log")"
+  tail -n 1 "$FIX/cosign.log" | grep -q '^verify a@sha256:1 b@sha256:2 s@sha256:3 c@sha256:4 ' \
+    || fail "last call: $(tail -n 1 "$FIX/cosign.log")"
+}
+
+@test "a signature refused every time fails the job, and nothing after it is signed or verified" {
+  sign_fixture
+  echo 'b@sha256:2 100' >"$FIX/refuse"
+  run bash -e "$BATS_TEST_TMPDIR/sign.sh"
+  [ "$status" -ne 0 ] || fail "the step passed: $output"
+  [[ "$output" == *"::error::signing b@sha256:2 failed"* ]] || fail "no error line: $output"
+  tries="$(grep -c '^sign --yes b@sha256:2$' "$FIX/cosign.log")"
+  [ "$tries" -gt 1 ] && [ "$tries" -le 10 ] || fail "$tries tries"
+  [ "$(wc -l <"$FIX/sleep.log")" -eq "$((tries - 1))" ] || fail "waits: $(cat "$FIX/sleep.log")"
+  ! grep -qE 'sha256:[34]|^verify ' "$FIX/cosign.log" || fail "went on: $(cat "$FIX/cosign.log")"
+}
+
 @test "nothing is signed by tag, and nothing outside build.yml's sign job" {
   local word var
   # A reusable workflow would sign under its own name, not the identity
@@ -346,7 +406,11 @@ SH
   run grep -n 'cosign sign' "$WF"/*.y*ml
   [ "${#lines[@]}" -eq 1 ] || fail "cosign sign appears more than once: $output"
   [[ "$output" == "$BUILD_WF:"* ]] || fail "something other than build.yml signs: $output"
-  for word in $(sign_step | sed -n 's/^ *cosign sign --yes //p'); do
+  # Each signed alone, taken from the list of the loop around it.
+  sign_step | grep -qxE ' +until cosign sign --yes "\$ref"; do' \
+    || fail "cosign sign is not given the loop's one reference: $(sign_step | grep 'cosign sign')"
+  [ -n "$(signed_refs)" ] || fail "the sign step has no list of references"
+  for word in $(signed_refs); do
     var="$(sed -n 's/^"\$\([A-Z_]*\)"$/\1/p' <<<"$word")"
     [ -n "$var" ] || fail "cosign sign is given '$word', not a variable"
     # …/name@${{ needs.<job>.outputs.digest }}

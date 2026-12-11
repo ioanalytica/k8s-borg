@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Project and CI
+
+* **A release's signing tries a refused signature again.** The sign job gave
+  cosign all four artifacts in one call, and cosign gives up on Sigstore's
+  transparency log within seconds; one refused entry failed the job. On the
+  day of 1.4.1 the log refused about a third of the entries, and the release
+  candidate and the release each took six runs of the job. Each artifact is
+  now signed in a call of its own, up to six times with a pause between them,
+  before the job fails.
+
 ## 1.4.1
 
 * **Borg UI pinned six commits past 1.4.0's pin.** The `borg-ui` submodule
