@@ -380,7 +380,7 @@ SH
   for ref in a@sha256:1 b@sha256:2 c@sha256:4; do
     [ "$(grep -c "^sign --yes $ref\$" "$FIX/cosign.log")" -eq 1 ] || fail "$ref: $(cat "$FIX/cosign.log")"
   done
-  [ "$(wc -l <"$FIX/sleep.log")" -eq 2 ] || fail "waits: $(cat "$FIX/sleep.log")"
+  [ "$(cat "$FIX/sleep.log")" = $'20\n20' ] || fail "waits: $(cat "$FIX/sleep.log")"
   # Verified once, after the last signature, all four.
   [ "$(grep -c '^verify ' "$FIX/cosign.log")" -eq 1 ] || fail "calls: $(cat "$FIX/cosign.log")"
   tail -n 1 "$FIX/cosign.log" | grep -q '^verify a@sha256:1 b@sha256:2 s@sha256:3 c@sha256:4 ' \
@@ -394,8 +394,10 @@ SH
   [ "$status" -ne 0 ] || fail "the step passed: $output"
   [[ "$output" == *"::error::signing b@sha256:2 failed"* ]] || fail "no error line: $output"
   tries="$(grep -c '^sign --yes b@sha256:2$' "$FIX/cosign.log")"
-  [ "$tries" -gt 1 ] && [ "$tries" -le 10 ] || fail "$tries tries"
-  [ "$(wc -l <"$FIX/sleep.log")" -eq "$((tries - 1))" ] || fail "waits: $(cat "$FIX/sleep.log")"
+  [ "$tries" -eq 6 ] || fail "$tries tries"
+  # 20 seconds before each further try, none after the last.
+  [ "$(grep -cx 20 "$FIX/sleep.log")" -eq 5 ] && [ "$(wc -l <"$FIX/sleep.log")" -eq 5 ] \
+    || fail "waits: $(cat "$FIX/sleep.log")"
   ! grep -qE 'sha256:[34]|^verify ' "$FIX/cosign.log" || fail "went on: $(cat "$FIX/cosign.log")"
 }
 
