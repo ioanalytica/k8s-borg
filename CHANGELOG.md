@@ -18,6 +18,18 @@
   * **"This machine" can back up and restore Borg UI's state on PostgreSQL**
     (karanhudia/borg-ui#1716). The chart keeps "This machine" turned off, so
     an install sees no change.
+* **A Borg 2 repository over rclone can no longer carry connection-string
+  parameters in its URL.** rclone 1.76.1 refuses to serve such a remote, so
+  Borg 2 fails on `rclone:remote,option=value:path` with "serving remotes
+  with connection string parameters is not allowed". The agent image has had
+  rclone 1.76.1 since 1.4.0, the Borg UI images have it from this release.
+  Neither the chart nor Borg UI writes such a URL; a repository URL entered
+  by hand can have one. Move the options into the remote's configuration
+  (`option = value` in `rclone.conf`, or `RCLONE_CONFIG_<REMOTE>_<OPTION>`)
+  and use `rclone:remote:path`. Borg takes the changed URL for a relocated
+  repository and asks once to confirm it; `BORG_RELOCATED_REPO_ACCESS_IS_OK=yes`
+  answers where nobody can. A configured remote without parameters and an
+  on-the-fly remote such as `rclone::local:/path` work as before.
 
 ## 1.4.0
 
