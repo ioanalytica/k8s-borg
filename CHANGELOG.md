@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* **pymongo 4.20.3 in the agent image.** `mongodb-admin`, the helper of the MongoDB backup, moves from pymongo 4.20.2 to 4.20.3.
+
 ### Project and CI
 
 * **A release's signing tries a refused signature again.** The sign job gave
