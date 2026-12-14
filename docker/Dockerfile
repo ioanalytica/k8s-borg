@@ -92,7 +92,7 @@ RUN set -eu; \
 FROM python:${PYTHON_VERSION}-alpine AS s3fs-builder
 
 # renovate: datasource=github-releases depName=s3fs-fuse/s3fs-fuse
-ARG S3FS_VERSION=1.97
+ARG S3FS_VERSION=1.98
 ARG S3FS_SHA512=24b70877a5c162252f08e55176a9e9fa2fd380ed3bbe8f51306f0e1489038a80cbd2a07699689431e3294661fa8d0f2434e7fc94cd14e6c9b4b8fa8be2e1f8a7
 
 # hadolint ignore=DL3018
