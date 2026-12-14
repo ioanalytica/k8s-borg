@@ -8,8 +8,8 @@
   redirects to other hosts, and asks the server for fewer object headers
   while it lists a directory. It also ends itself when the server refuses a
   bucket for good, such as a missing one; `s3-mount-bucket` now counts a
-  mount only while its directory is still a mountpoint after the first
-  listing, so such a bucket is skipped as before and not archived as an
+  mount only while its s3fs still runs after the first listing, so such a
+  bucket is skipped as before and not archived as an
   empty directory.
 * **pymongo 4.20.3 in the agent image.** `mongodb-admin`, the helper of the MongoDB backup, moves from pymongo 4.20.2 to 4.20.3.
 

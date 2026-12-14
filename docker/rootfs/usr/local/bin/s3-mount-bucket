@@ -15,8 +15,10 @@
 #
 # s3fs 1.98 ends itself when the server refuses the bucket check for good, as
 # for a missing bucket. The mount is then gone, and the listing reads the empty
-# directory underneath and succeeds. So a listing counts only when the
-# directory is still a mountpoint after it.
+# directory underneath and succeeds. So a listing counts only while the
+# bucket's s3fs still runs after it. The process is asked, not the mountpoint:
+# a stat of the mount's root would leave its attributes in the kernel's cache,
+# and a mount whose s3fs dies later would pass for a live one until they expire.
 #
 # Usage: s3-mount-bucket BUCKET
 #
@@ -75,7 +77,7 @@ if [[ -z ${probe_rc} ]]; then
   wait "${probe}" || probe_rc=$?
 fi
 if [[ ${probe_rc} == 0 ]]; then
-  mountpoint -q "${mountpoint}" && exit 0
+  pgrep -f "^s3fs $(re "${bucket}") $(re "${mountpoint}")( |\$)" >/dev/null && exit 0
   probe_rc=unmounted
 fi
 
