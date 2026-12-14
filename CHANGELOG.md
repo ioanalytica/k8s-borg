@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* **s3fs 1.98 in the agent image**, built from the release with the patch of docker/s3fs/, moved from 1.97.
 * **pymongo 4.20.3 in the agent image.** `mongodb-admin`, the helper of the MongoDB backup, moves from pymongo 4.20.2 to 4.20.3.
 
 ### Project and CI
