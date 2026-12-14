@@ -13,6 +13,11 @@
 # detached and its empty directory removed, and the script fails with the
 # reason. Whether that stops the start is s3-mount-buckets' decision.
 #
+# s3fs 1.98 ends itself when the server refuses the bucket check for good, as
+# for a missing bucket. The mount is then gone, and the listing reads the empty
+# directory underneath and succeeds. So a listing counts only when the
+# directory is still a mountpoint after it.
+#
 # Usage: s3-mount-bucket BUCKET
 #
 # Environment:
@@ -69,7 +74,10 @@ if [[ -z ${probe_rc} ]]; then
   probe_rc=0
   wait "${probe}" || probe_rc=$?
 fi
-[[ ${probe_rc} == 0 ]] && exit 0
+if [[ ${probe_rc} == 0 ]]; then
+  mountpoint -q "${mountpoint}" && exit 0
+  probe_rc=unmounted
+fi
 
 # Abort the FUSE connection first: it releases the blocked listing (and any
 # other waiter), which a plain unmount cannot because the mount is busy. s3fs
@@ -85,5 +93,8 @@ rmdir "${mountpoint}" 2>/dev/null || true
 where="${S3_ENDPOINT}, region ${region:-us-east-1 (s3fs default, s3.region empty)}"
 if [[ ${probe_rc} == timeout ]]; then
   die "S3 bucket '${bucket}' at ${where} did not answer within ${timeout}s; check s3.endpoint, s3.region, the credentials and that the bucket exists"
+fi
+if [[ ${probe_rc} == unmounted ]]; then
+  die "S3 bucket '${bucket}' at ${where}: s3fs gave the mount up right after it started; check s3.endpoint, s3.region, the credentials and that the bucket exists"
 fi
 die "S3 bucket '${bucket}' at ${where} cannot be listed: $(tr '\n' ' ' <"${errfile}")"
