@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+* **s3fs 1.98 in the agent image**, built from the release, moved from 1.97.
+  1.98 carries the listing fix the image added to 1.97 as a patch (s3fs-fuse
+  #2929), so the patch is gone. It signs with SigV4 only, no longer follows
+  redirects to other hosts, and asks the server for fewer object headers
+  while it lists a directory.
 * **pymongo 4.20.3 in the agent image.** `mongodb-admin`, the helper of the MongoDB backup, moves from pymongo 4.20.2 to 4.20.3.
 
 ### Project and CI

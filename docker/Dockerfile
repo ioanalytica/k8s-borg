@@ -80,26 +80,24 @@ RUN set -eu; \
     /opt/borg-ui-agent/borg1/venv/bin/python -m pip uninstall -y -q pip; \
     /opt/borg-ui-agent/borg2/venv/bin/python -m pip uninstall -y -q pip
 
-# --- s3fs: the release plus one upstream fix ----------------------------------
+# --- s3fs: built from the release ---------------------------------------------
 # s3fs 1.96 and 1.97 serve a two-entry listing for a directory that has no
 # directory object of its own (what rclone and most S3 writers leave behind)
 # once the directory's stat cache entry has expired: the implicit-directory
 # check stores its max-keys=2 probe as the directory's listing. Borg then
-# archives two files of such a directory. The fix is upstream (s3fs-fuse
-# #2929) but in no release yet, so the 1.97 release is built here with that
-# one change; Alpine's package is the same release without it. Drop this stage
-# and go back to the package once a release carries the fix.
+# archives two files of such a directory. 1.98 carries the fix (s3fs-fuse
+# #2929), and Alpine's package is still 1.97, so the release is built here.
+# Drop this stage and go back to the package once Alpine packages 1.98 or
+# newer.
 FROM python:${PYTHON_VERSION}-alpine AS s3fs-builder
 
 # renovate: datasource=github-releases depName=s3fs-fuse/s3fs-fuse
-ARG S3FS_VERSION=1.97
-ARG S3FS_SHA512=24b70877a5c162252f08e55176a9e9fa2fd380ed3bbe8f51306f0e1489038a80cbd2a07699689431e3294661fa8d0f2434e7fc94cd14e6c9b4b8fa8be2e1f8a7
+ARG S3FS_VERSION=1.98
+ARG S3FS_SHA512=70032412c7a44a3270a70ac4721edcfd1658d8848a8d3e567d115c6a316e298eb866a9a925d7a2c86d496f377743f017228a2f4cafbfa56baf38d81b1fbd10eb
 
 # hadolint ignore=DL3018
 RUN apk add --no-cache \
         build-base automake autoconf curl curl-dev libxml2-dev openssl-dev fuse3-dev
-
-COPY docker/s3fs/*.patch /build/s3fs-patches/
 
 WORKDIR /build
 RUN set -eu; \
@@ -110,7 +108,6 @@ RUN set -eu; \
 
 WORKDIR /build/s3fs-fuse-${S3FS_VERSION}
 RUN set -eu; \
-    for p in /build/s3fs-patches/*.patch; do patch -p1 --forward <"${p}"; done; \
     ./autogen.sh; \
     ./configure --prefix=/usr; \
     make -j"$(nproc)"; \

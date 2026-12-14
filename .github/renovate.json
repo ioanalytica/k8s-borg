@@ -150,12 +150,6 @@
       "addLabels": ["decision"]
     },
     {
-      "description": "s3fs is built from the release with a patch (docker/s3fs/): every release is a deliberate move.",
-      "matchDepNames": ["s3fs-fuse/s3fs-fuse"],
-      "addLabels": ["decision"],
-      "prBodyNotes": ["The s3fs-builder stage in docker/Dockerfile says when the patch and the stage go. Otherwise check that the patch still applies; the workflow pin-checksums.yml sets `S3FS_SHA512`."]
-    },
-    {
       "description": "The documentation site's npm packages (site/), once a month; its pull requests build the site.",
       "matchManagers": ["npm"],
       "matchFileNames": ["site/**"],
