@@ -49,8 +49,7 @@
     file: CHANGELOG.md
     line: "* **rclone {v} in the agent image**, moved from {old}."
 
-# s3fs publishes no sums: the sum of the source archive itself. Every release
-# is a decision (the patch in docker/s3fs/), see .github/renovate.json.
+# s3fs publishes no sums: the sum of the source archive itself.
 - name: s3fs
   version: docker/Dockerfile#S3FS_VERSION
   algorithm: sha512
@@ -60,7 +59,7 @@
       url: https://github.com/s3fs-fuse/s3fs-fuse/archive/v{v}.tar.gz
   changelog:
     file: CHANGELOG.md
-    line: "* **s3fs {v} in the agent image**, built from the release with the patch of docker/s3fs/, moved from {old}."
+    line: "* **s3fs {v} in the agent image**, built from the release, moved from {old}."
 
 # No hash pins below: these versions ship in the agent image, and the workflow
 # only adds their CHANGELOG line. A new digest under the same MySQL version

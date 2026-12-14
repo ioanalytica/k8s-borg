@@ -3,7 +3,7 @@
 # `s3-mount-bucket`: the s3fs options (region or not), and that a bucket which
 # does not answer fails, with neither a mount that blocks its first reader nor
 # an empty directory left behind (s3-mount-buckets decides whether that stops
-# the start). s3fs, ls, umount and pkill are stubs here; the behaviour of
+# the start). s3fs, ls, pgrep, umount and pkill are stubs here; the behaviour of
 # the real s3fs against a server that checks the region is described in the
 # script's header.
 
@@ -27,7 +27,8 @@ teardown() {
 }
 
 # make_stubs LISTING — s3fs records its argv; ls answers "ok", fails with
-# "fail", or blocks with "hang"; umount and pkill record their arguments.
+# "fail", or blocks with "hang"; pgrep answers FAKE_S3FS_RUNS (default 0);
+# umount and pkill record their arguments.
 make_stubs() {
   cat >"$TMP/stubs/s3fs" <<EOF
 #!/usr/bin/env bash
@@ -40,6 +41,7 @@ EOF
     hang) body="echo \$\$ > '$TMP/ls.pid'; exec sleep 20" ;;
   esac
   printf '#!/usr/bin/env bash\necho ls >> "%s/calls"\n%s\n' "$TMP" "$body" >"$TMP/stubs/ls"
+  printf '#!/usr/bin/env bash\nexit ${FAKE_S3FS_RUNS:-0}\n' >"$TMP/stubs/pgrep"
   for cmd in umount pkill; do
     printf '#!/usr/bin/env bash\necho "%s $*" >> "%s/calls"\n' "$cmd" "$TMP" >"$TMP/stubs/$cmd"
   done
@@ -77,6 +79,13 @@ called() { grep -qxF -- "$1" "$TMP/calls" 2>/dev/null; }
   [ "$status" -eq 0 ] || fail "status $status: $output"
   called ls || fail "no listing"
   ! grep -qE '^(umount|pkill)' "$TMP/calls" || fail "cleaned up a good mount: $(cat "$TMP/calls")"
+}
+
+@test "a listing that succeeds after s3fs ended itself fails and leaves no directory" {
+  FAKE_S3FS_RUNS=1 run --separate-stderr "$BIN/s3-mount-bucket" pg-backups
+  [ "$status" -ne 0 ] || fail "status $status: $output"
+  [[ $stderr == *"S3 bucket 'pg-backups'"*"s3fs gave the mount up right after it started"* ]] || fail "$stderr"
+  [ ! -e "$TMP/s3/pg-backups" ] || fail "the empty directory is left behind"
 }
 
 @test "a listing that fails names the bucket and quotes the error" {

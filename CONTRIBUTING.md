@@ -157,8 +157,7 @@ local action under `.github/actions/`: the app may not change workflows.
   none: that line is added on the bot's branch by hand.
   etcd, rclone and s3fs come on their own, with their sums and their
   `CHANGELOG.md` line from the workflow; the build fails while a sum is
-  wrong. A new etcd minor and every s3fs release (it is built with a patch)
-  carry the label `decision`.
+  wrong. A new etcd minor carries the label `decision`.
 - **k3d**, which `.github/workflows/try-locally.yml` installs, and **the k3s
   image** the page "Try it locally" creates its cluster with
   (`k3d cluster create … --image rancher/k3s:…`) come on their own; each pull

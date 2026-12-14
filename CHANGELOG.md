@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+* **s3fs 1.98 in the agent image**, built from the release, moved from 1.97.
+  1.98 carries the listing fix the image added to 1.97 as a patch (s3fs-fuse
+  #2929), so the patch is gone. It signs with SigV4 only, no longer follows
+  redirects to other hosts, and asks the server for fewer object headers
+  while it lists a directory. It also ends itself when the server refuses a
+  bucket for good, such as a missing one; `s3-mount-bucket` now counts a
+  mount only while its s3fs still runs after the first listing, so such a
+  bucket is skipped as before and not archived as an
+  empty directory.
 * **pymongo 4.20.3 in the agent image.** `mongodb-admin`, the helper of the MongoDB backup, moves from pymongo 4.20.2 to 4.20.3.
 
 ### Project and CI
