@@ -12,6 +12,11 @@
   bucket is skipped as before and not archived as an
   empty directory.
 * **pymongo 4.20.3 in the agent image.** `mongodb-admin`, the helper of the MongoDB backup, moves from pymongo 4.20.2 to 4.20.3.
+* **The agent's MySQL client from the image of 2026-12-14.** The official
+  `mysql:8.4.13` image was built anew once more on 2026-12-14. The client
+  stays 8.4.13.1 on Oracle Linux 9.9, and glibc 2.34-290, libstdc++ and
+  libgcc 11.5.0-17 stay as they were; OpenSSL, which the agent image takes
+  along with it, moves from 3.5.9-1 to 3.5.10-1.
 
 ### Project and CI
 
