@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* **etcd 3.7.5 in the agent image.** `etcdctl` and `etcdutl`, which the node backup uses for the datastore snapshot, move from 3.7.4 to 3.7.5.
 * **s3fs 1.98 in the agent image**, built from the release, moved from 1.97.
   1.98 carries the listing fix the image added to 1.97 as a patch (s3fs-fuse
   #2929), so the patch is gone. It signs with SigV4 only, no longer follows
