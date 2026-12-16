@@ -1,7 +1,50 @@
 # Changelog
 
-## Unreleased
+## 1.4.2
 
+* **Borg UI 2.4.13.** The `borg-ui` submodule moves from the fork's
+  `io/integration-1.4.1` to karanhudia/borg-ui's v2.4.13 release (agent
+  0.1.28). The six pull requests 1.4.1 carried on top of upstream (#1704,
+  #1710, #1713, #1714, #1715 and #1716 there) are all in it, so no change of
+  the fork's own is left. The UI image is `2.4.13`. The agent's code is
+  unchanged but for its version, its pinned `idna` moves to 3.22, and
+  enrolled agents are offered the upgrade. New since 1.4.1, among them:
+  * **Plans on one repository wait for each other** (karanhudia/borg-ui#1720).
+    The second of two plans scheduled on one repository at the same time was
+    refused and failed; it now waits its turn.
+  * **Cancelled jobs end what they started** (karanhudia/borg-ui#1725, #1726):
+    a cancel during the pre-backup hooks ends the hook script, and a Borg 1
+    archive delete reads cancelled only once its Borg is gone.
+  * **A backup cancelled just as Borg finished keeps its result**
+    (karanhudia/borg-ui#1734). It read cancelled while its archive was in the
+    repository; it now reads completed.
+  * **Queued and running operations can be cancelled in the UI**
+    (karanhudia/borg-ui#1739), in the repository dialog under background work
+    and, for queued ones, in the activity list.
+  * **Borg 2's warning exit codes** on prune and archive delete count as
+    completed with warnings, no longer as a failure (karanhudia/borg-ui#1723,
+    #1724).
+  * **A failed pre-backup script fails the backup** also when a later script
+    is marked to skip it (karanhudia/borg-ui#1735). Such a backup read
+    skipped before, and no failure notification went out.
+  * **Restore checks in the scheduled backup report**
+    (karanhudia/borg-ui#1741), on by default, with a switch of its own in
+    Monitoring & Reports.
+  * **Agents are listed by the name they were enrolled with**
+    (karanhudia/borg-ui#1738), with the hostname beside it.
+  * **The agent installer supports Fedora and RHEL-like systems**
+    (karanhudia/borg-ui#1740).
+  * **`BORG_UI_INSTANCE_ID`** pins Borg UI's licence instance id to a UUID
+    (karanhudia/borg-ui#1733), so a new database keeps its licence seat. Set
+    it with `borgUI.extraEnv`.
+  * Backend dependency updates, among them FastAPI 0.167.0, uvicorn 0.56.0
+    and Apprise 2.4.0.
+* **Two database migrations**, applied on startup: the Alembic head moves from
+  d4f7b2a9c6e1 to e3a9c4f1b7d2. They add the report switch and the columns for
+  personal notification services (karanhudia/borg-ui#1736), which are off by
+  default and have no UI yet. Borg UI refuses to start on a database a newer
+  release has migrated: going back to 1.4.1 needs the database backup from
+  before the upgrade.
 * **etcd 3.7.5 in the agent image.** `etcdctl` and `etcdutl`, which the node backup uses for the datastore snapshot, move from 3.7.4 to 3.7.5.
 * **s3fs 1.98 in the agent image**, built from the release, moved from 1.97.
   1.98 carries the listing fix the image added to 1.97 as a patch (s3fs-fuse
