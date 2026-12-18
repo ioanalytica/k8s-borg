@@ -325,7 +325,7 @@ ARG PYMONGO_VERSION=4.20.3
 # renovate: datasource=pypi depName=dnspython
 ARG DNSPYTHON_VERSION=2.9.2
 # renovate: datasource=pypi depName=PyYAML
-ARG PYYAML_VERSION=6.0.4
+ARG PYYAML_VERSION=6.0.5
 RUN python -m venv /opt/mongodb-admin/venv \
     && NO_EXT=1 /opt/mongodb-admin/venv/bin/pip install --no-cache-dir \
         "pymongo==${PYMONGO_VERSION}" "dnspython==${DNSPYTHON_VERSION}" "PyYAML==${PYYAML_VERSION}" \

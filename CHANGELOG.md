@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+* **PyYAML 6.0.5 in the agent image.** `mongodb-admin`, the helper of the MongoDB backup, reads its credentials file with PyYAML, which moves from 6.0.4 to 6.0.5.
+
 ## 1.4.2
 
 * **Borg UI 2.4.13.** The `borg-ui` submodule moves from the fork's
