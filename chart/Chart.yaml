@@ -3,8 +3,8 @@
 
 apiVersion: v2
 name: k8s-borg
-version: 1.4.2
-appVersion: "1.4.2"
+version: 1.4.3
+appVersion: "1.4.3"
 
 description: >-
   Backup for Kubernetes clusters with BorgBackup. Deploys a node-backup
@@ -44,9 +44,9 @@ annotations:
       url: https://github.com/ioanalytica/k8s-borg/issues
   artifacthub.io/images: |
     - name: k8s-borg
-      image: ghcr.io/ioanalytica/k8s-borg:1.4.2
+      image: ghcr.io/ioanalytica/k8s-borg:1.4.3
     - name: k8s-borg-ui
-      image: ghcr.io/ioanalytica/k8s-borg-ui:2.4.13
+      image: ghcr.io/ioanalytica/k8s-borg-ui:2.4.14
     - name: redis
       image: docker.io/redis:7.4-alpine
     - name: busybox
