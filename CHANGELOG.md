@@ -1,7 +1,55 @@
 # Changelog
 
-## Unreleased
+## 1.4.3
 
+* **Borg UI 2.4.14**, a security release. The `borg-ui` submodule moves from
+  v2.4.13 to karanhudia/borg-ui's v2.4.14 release. The UI image is `2.4.14`.
+  The agent is unchanged and stays 0.1.28; enrolled agents are offered no
+  upgrade. New since 1.4.2:
+  * **Security fixes** (GHSA-2mcq-c44x-83c2, GHSA-8gwc-cvv6-gghw,
+    GHSA-2hqc-jv89-6jvh). Access tokens belong to a login session on the
+    server that a logout or a password change ends; OIDC sign-ins are bound to
+    the browser that started them, and linking an identity asks for
+    confirmation; credentials of agent jobs and password parameters of older
+    scripts are stored encrypted, and finished agent jobs drop theirs.
+  * **Restore checks** cover every repository, show where each check ran,
+    compare the restored probe paths with the archive and export a
+    verification report as CSV (karanhudia/borg-ui#1742, #1749, #1752,
+    #1754).
+  * **Personal notifications**: each user can set up notification services of
+    their own, with stale-backup alerts and reports (karanhudia/borg-ui#1743,
+    #1745).
+  * **No more canary warning on agent repositories** after a restore check
+    (karanhudia/borg-ui#1748).
+  * Check, compact and prune (Borg 1 and 2) and Borg 1 archive delete run
+    through one shared job process (karanhudia/borg-ui#1746, #1756); no
+    change in what they do.
+* **Three database migrations**, applied on startup: the Alembic head moves
+  from e3a9c4f1b7d2 to a7c9e1f3b5d2. They add the login sessions and the OIDC
+  flow binding, and encrypt the stored agent-job and script credentials in
+  place. Borg UI refuses to start on a database a newer release has migrated:
+  going back to 1.4.2 needs the database backup from before the upgrade. The
+  encryption uses Borg UI's secret key in its data volume, so keep that
+  volume (or the key) together with the database. Older database backups and
+  exports still hold those credentials in plain text.
+* **Upgrade notes:**
+  * **Users sign in again** once their current token expires: a token
+    issued before the upgrade keeps working until then but cannot be
+    refreshed. A login now ends seven days after sign-in however often it is
+    refreshed; `SESSION_MAX_LIFETIME_MINUTES` in `borgUI.extraEnv` changes
+    that. The admin PAT the chart's reconcile job keeps is not affected.
+  * **`TRUSTED_PROXIES` now takes effect**; Borg UI ignored it before. Left
+    unset (`127.0.0.1,::1`), Borg UI takes no forwarded header from the
+    ingress controller, as before. An install that turned off Borg UI's own
+    login (`DISABLE_AUTHENTICATION` in `borgUI.extraEnv`) and lets the proxy
+    in front send the user header must now list that proxy's pod addresses
+    (for example the pod network's CIDR) in `TRUSTED_PROXIES`, or every
+    request is refused with 401; the log line "Proxy identity headers refused
+    from an untrusted peer" names the address that connected.
+  * **`FORWARDED_ALLOW_IPS` is no longer read.** Set `TRUSTED_PROXIES`
+    instead. The chart always sets `PUBLIC_BASE_URL` from
+    `borgUI.publicBaseUrl`, so the addresses Borg UI builds keep their scheme.
+  * An OIDC sign-in that was under way during the upgrade has to start over.
 * **PyYAML 6.0.5 in the agent image.** `mongodb-admin`, the helper of the MongoDB backup, reads its credentials file with PyYAML, which moves from 6.0.4 to 6.0.5.
 
 ## 1.4.2
