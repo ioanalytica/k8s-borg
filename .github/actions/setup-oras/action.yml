@@ -11,7 +11,7 @@ runs:
       shell: bash
       env:
         # renovate: datasource=github-releases depName=oras-project/oras
-        ORAS_VERSION: 1.4.0
+        ORAS_VERSION: 1.5.0
         # The sum of oras_${ORAS_VERSION}_linux_amd64.tar.gz in the release's
         # checksums, whose PGP signature (ORAS Project Release Signing,
         # C6FC42F0DE84A345FAADB742F44418110791EF37, from the KEYS file of
@@ -20,7 +20,7 @@ runs:
         # sums. It moves with the version: the workflow pin-checksums.yml
         # fills it on Renovate's pull request (.github/checksums.yaml), and
         # the job oras of lint-test.yml fails until it matches.
-        ORAS_SHA256: d8e1dce2fd8ce996f1d901845b688eb0cf505a6082897606f053825bb47935d1
+        ORAS_SHA256: a3f9600ede822fa0eacc1160cb27243c1253f62cf2ddada7bebe203c551e6bb6
       run: |
         # The jobs that use it run on x64; an arm64 runner would get a binary
         # it cannot run.
