@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased
+## 1.5.0
 
+Two groups of chart values are gone, and a wrong key name in a `secretRef` now
+stops the pod: read the entries below before the upgrade.
+
+* **Borg UI stays on the pin of 1.4.4** (`2.4.14-9-gecfeb3ff8`). The agent is
+  unchanged and stays 0.1.28.9; enrolled agents are offered no upgrade. No
+  database migration.
 * **The `alpine/kubectl` image is gone.** The init container
   `resolve-db-credentials`, which reads the Secrets of `secretRef` database
   instances, runs the agent image and asks the Kubernetes API itself, with the
