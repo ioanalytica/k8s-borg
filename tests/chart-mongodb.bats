@@ -5,8 +5,8 @@
 # attached to the plan, secretRef instances get their get-only Role, and the
 # rendered credentials resolver writes the files backup-mongodb reads. The
 # resolver script is taken from the rendered console StatefulSet and run with
-# a stub python3 that serves the Secrets' keys, and nothing (rc 0) for a
-# key the Secret does not have.
+# a stub python3 that serves the Secrets' keys, and
+# fails on a key the Secret does not have.
 
 setup() {
   load helpers/common
@@ -51,12 +51,12 @@ databases:
         secretRef: { namespace: db, name: mongo, passwordKey: mongodb-root-password }
 YAML
 
-  # python3 -I -c CODE NS NAME KEY → $TMP/secrets/NS/NAME/KEY, nothing without one.
+  # python3 -I -c CODE NS NAME KEY → $TMP/secrets/NS/NAME/KEY, rc 1 without one.
   mkdir -p "$TMP/bin" "$TMP/secrets/db/ex-admin-backup" "$TMP/secrets/db2/ex-secrets" "$TMP/secrets/db/mongo"
   cat >"$TMP/bin/python3" <<EOF
 #!/usr/bin/env bash
 echo "\$4 \$5 \$6" >>"$TMP/secret.calls"
-[ ! -e "$TMP/secrets/\$4/\$5/\$6" ] || cat "$TMP/secrets/\$4/\$5/\$6"
+cat "$TMP/secrets/\$4/\$5/\$6"
 EOF
   chmod +x "$TMP/bin/python3"
   printf '%s' "mongodb://backup:p%40ss@ex-0.ex-svc.db.svc.cluster.local:27017/admin?replicaSet=ex&ssl=false" \
@@ -145,7 +145,16 @@ password: 'rootpw'" ] || fail "$(cat "$TMP/out/mongodb/bitnami.conf")"
   rm "$TMP/secrets/db/ex-admin-backup/connectionString.standard"
   run resolve
   [ "$status" -ne 0 ] || fail "the resolver succeeded: $output"
-  [[ "$output" == *"has no connectionString.standard"* ]] || fail "$output"
+  [[ "$output" == *"mongodb instance community: its credentials cannot be resolved"* ]] || fail "$output"
+}
+
+@test "an empty connection string or password stops the resolver" {
+  : >"$TMP/secrets/db2/ex-secrets/MONGODB_BACKUP_PASSWORD"
+  run resolve
+  [ "$status" -ne 0 ] && [[ "$output" == *"mongodb instance percona: the user or the password from secret db2/ex-secrets is empty"* ]] || fail "$output"
+  : >"$TMP/secrets/db/ex-admin-backup/connectionString.standard"
+  run resolve
+  [ "$status" -ne 0 ] && [[ "$output" == *"mongodb instance community: connectionString.standard of secret db/ex-admin-backup is empty"* ]] || fail "$output"
 }
 
 @test "invalid secretRef instances fail the render" {

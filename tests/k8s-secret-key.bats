@@ -40,12 +40,18 @@ secret() {
   [ "$("$CMD" db mongo connectionString.standard)" = 'mongodb://h/' ]
 }
 
-@test "a key the Secret does not have, and a Secret without data, print nothing, rc 0" {
+@test "a key the Secret does not have, and a Secret without data, are rc 1 and named" {
   secret pg password pw
   printf '{"kind":"Secret"}' >"$SECRETS/empty.json"
   run "$CMD" db pg username
-  [ "$status" -eq 0 ] && [ -z "$output" ] || fail "rc $status: $output"
+  [ "$status" -eq 1 ] && [ "$output" = "k8s-secret-key: cannot read secret db/pg: it has no key username" ] || fail "rc $status: $output"
   run "$CMD" db empty username
+  [ "$status" -eq 1 ] && [[ "$output" == *"db/empty: it has no key username" ]] || fail "rc $status: $output"
+}
+
+@test "a key with an empty value prints nothing, rc 0" {
+  secret pg password ''
+  run "$CMD" db pg password
   [ "$status" -eq 0 ] && [ -z "$output" ] || fail "rc $status: $output"
 }
 

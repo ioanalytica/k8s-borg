@@ -9,10 +9,9 @@
 #
 # Usage: k8s-secret-key.py NAMESPACE SECRET KEY
 #
-# Exit: 0 when the Secret was read, 1 when it was not (it does not exist, the
-# ServiceAccount may not read it, no API server), with the reason on stderr. A
-# Secret without KEY prints nothing and is no error here: the caller knows
-# whether it can do without.
+# Exit: 0 when the key was read, also an empty one; 1 when it was not (the
+# Secret or the key does not exist, the ServiceAccount may not read it, no API
+# server), with the reason on stderr.
 #
 # Environment:
 #   K8S_API     the API server (default: the address Kubernetes gives every pod
@@ -61,7 +60,9 @@ def read_key(namespace, secret, key):
     request = urllib.request.Request(K8S_API + path, headers=headers)
     with urllib.request.build_opener(*handlers).open(request, timeout=30) as response:
         data = json.load(response).get("data") or {}
-    return base64.b64decode(data.get(key) or "")
+    if key not in data:
+        raise ValueError("it has no key %s" % key)
+    return base64.b64decode(data[key] or "")
 
 
 def main():
