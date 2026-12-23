@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+* **The agent's MySQL client from the image of 2026-12-22.** The official
+  `mysql:8.4.13` image was built anew once more on 2026-12-22. The client
+  stays 8.4.13.1 on Oracle Linux 9.9, and OpenSSL 3.5.10-1, libstdc++ and
+  libgcc 11.5.0-17 stay as they were; glibc, which the agent image takes
+  along with it, moves to the errata build 2.34-290.0.1.el9_9.3
+  (2.34-290.0.1.el9_9 before).
+
 ## 1.4.3
 
 * **Borg UI 2.4.14**, a security release. The `borg-ui` submodule moves from
