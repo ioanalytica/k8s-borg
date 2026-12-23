@@ -1353,7 +1353,13 @@ it expands or runs.
       }
       # key NS SECRET KEY — the value followed by an x, which the caller strips:
       # a command substitution would drop the value's trailing line breaks.
-      key() { python3 -I -c "$secret_key" "$@" && printf x; }
+      # A key the Secret does not have stops the resolver, $inst names the
+      # instance; an empty value is taken as it is.
+      key() {
+        if python3 -I -c "$secret_key" "$@"; then printf x; else
+          echo "$inst: its credentials cannot be resolved" >&2; return 1
+        fi
+      }
       # files/k8s-secret-key.py: NS SECRET KEY → the value.
       secret_key={{ include "k8s-borg.shellQuote" (.Files.Get "files/k8s-secret-key.py" | trim) | nindent 6 | trim }}
       # one_line WHAT VALUE — refuse a line break where the file cannot carry one.
@@ -1364,7 +1370,7 @@ it expands or runs.
       }
       pgpass_field() { rep "$1" '\' '\\'; rep "$rep_out" : '\:'; printf '%s' "$rep_out"; } # '\' and ':' escaped
       pg() { # ns secret userKey passKey host port user name
-        f="/out/postgres/$8.conf"
+        f="/out/postgres/$8.conf" inst="postgres instance $8"
         if [ -n "$3" ]; then u=$(key "$1" "$2" "$3"); u=${u%x}; else u=$7; fi
         p=$(key "$1" "$2" "$4"); p=${p%x}
         one_line "postgres instance $8: user" "$u"; one_line "postgres instance $8: password" "$p"
@@ -1380,7 +1386,7 @@ it expands or runs.
         printf '"%s"' "$rep_out"
       }
       my() { # engine ns secret userKey passKey host port user name extraOptions
-        f="/out/$1/$9.conf"
+        f="/out/$1/$9.conf" inst="$1 instance $9"
         if [ -n "$4" ]; then u=$(key "$2" "$3" "$4"); u=${u%x}; else u=$8; fi
         p=$(key "$2" "$3" "$5"); p=${p%x}
         printf '[client]\nhost=%s\nport=%s\nuser=%s\npassword=%s\n' "$(opt "$6")" "$(opt "$7")" "$(opt "$u")" "$(opt "$p")" > "$f"
@@ -1401,16 +1407,16 @@ it expands or runs.
         }'
       }
       mo() { # ns secret uriKey userKey passKey host port user options name
-        f="/out/mongodb/${10}.conf"
+        f="/out/mongodb/${10}.conf" inst="mongodb instance ${10}"
         if [ -n "$3" ]; then
           uri=$(key "$1" "$2" "$3"); uri=${uri%x}
-          [ -n "$uri" ] || { echo "secret $1/$2 has no $3" >&2; return 1; }
+          [ -n "$uri" ] || { echo "$inst: $3 of secret $1/$2 is empty" >&2; return 1; }
           one_line "mongodb instance ${10}: $3" "$uri"
           printf 'uri: %s\n' "$(yq1 "$uri")" > "$f"
         else
           if [ -n "$4" ]; then u=$(key "$1" "$2" "$4"); u=${u%x}; else u=$8; fi
           p=$(key "$1" "$2" "$5"); p=${p%x}
-          [ -n "$u" ] && [ -n "$p" ] || { echo "secret $1/$2 has no user or password" >&2; return 1; }
+          [ -n "$u" ] && [ -n "$p" ] || { echo "$inst: the user or the password from secret $1/$2 is empty" >&2; return 1; }
           one_line "mongodb instance ${10}: password" "$p"
           uri="mongodb://$(urlenc "$u")@$6:$7/?$9"
           printf 'uri: %s\npassword: %s\n' "$(yq1 "$uri")" "$(yq1 "$p")" > "$f"
@@ -1418,7 +1424,7 @@ it expands or runs.
         chmod 600 "$f"
       }
       rd() { # ns secret userKey passKey host port user name tls cacert insecure
-        f="/out/redis/$8.conf"
+        f="/out/redis/$8.conf" inst="redis instance $8"
         if [ -n "$3" ]; then u=$(key "$1" "$2" "$3"); u=${u%x}; else u=$7; fi
         p=$(key "$1" "$2" "$4"); p=${p%x}
         # backup-redis takes each value verbatim to the end of its line.

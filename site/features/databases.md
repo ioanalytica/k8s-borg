@@ -84,6 +84,14 @@ Restoring the dumps is described under [Restore](/operations/restore#databases).
   default user is used (`requirepass`). A server that renames or disables
   `SYNC` cannot be dumped, nor can Dragonfly (see [Dragonfly](/features/redis-valkey#dragonfly)).
 
+## Keys of a `secretRef`
+
+`usernameKey` and `passwordKey` name keys of the Secret. If the Secret or one
+of the keys does not exist, the init container `resolve-db-credentials` fails
+and the pod does not start; its log names the instance, the Secret and the
+key. A key with an empty value is taken as it is, except for MongoDB, which
+needs a user and a password.
+
 ## PostgreSQL operators
 
 A `secretRef` instance reads the user and the password from the operator's

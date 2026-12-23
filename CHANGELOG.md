@@ -16,6 +16,14 @@
   has no effect. **The upgrade deletes the claim `<fullname>-redis-data`** that
   `persistence.enabled: true` had created; an `existingClaim` is left alone
   and can be deleted by hand. `mode: external` is unchanged.
+* **A `usernameKey` or `passwordKey` the Secret does not have stops the pod.**
+  For MariaDB, MySQL, PostgreSQL, Redis and Valkey the resolver took a key
+  that does not exist for an empty user or password, and the dump failed later
+  or ran without a login. Now `resolve-db-credentials` fails and its log names
+  the instance, the Secret and the key, as for a Secret that does not exist.
+  **Check the key names before the upgrade**: with a wrong one the cluster
+  backup and the console pod no longer start. A key that exists with an empty
+  value is still taken as it is.
 
 ## 1.4.4
 

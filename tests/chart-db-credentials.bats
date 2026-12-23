@@ -356,3 +356,32 @@ user=u-$value" ] || fail "$(cat "$TMP/out/redis/redis-default.conf")"
   # Each binding still points at its own release's Role.
   printf '%s\n' "$a" | awk '$1 == "RoleBinding" && $2 != $3 {exit 1}' || fail "$a"
 }
+
+# missing_key ENGINE INSTANCE FILE — without the key FILE the resolver stops,
+# names the instance and leaves no credentials file of it.
+missing_key() {
+  mv "$TMP/secrets/$3" "$TMP/moved"
+  run resolve
+  mv "$TMP/moved" "$TMP/secrets/$3"
+  [ "$status" -ne 0 ] || fail "$1/$2 without $3: the resolver succeeded"
+  [[ "$output" == *"$1 instance $2: its credentials cannot be resolved"* ]] || fail "$1/$2 without $3: $output"
+  [ ! -e "$TMP/out/$1/$2.conf" ] || fail "$1/$2 without $3: $(cat "$TMP/out/$1/$2.conf")"
+  rm -rf "$TMP/out"
+}
+
+@test "a user or password key the Secret does not have stops the resolver, for every engine" {
+  missing_key mariadb maria-tls db/maria/root-password
+  missing_key mariadb maria-plain db/old-maria/username
+  missing_key mysql mysql-tls db/mysql/root-password
+  missing_key mysql mysql-plain db/plain-mysql/username
+  missing_key postgres pg db/pg-creds/username
+  missing_key postgres pg db/pg-creds/password
+  missing_key redis valkey-acl cache/valkey/username
+  missing_key redis redis-default cache/redis/redis-password
+}
+
+@test "an empty password is taken as it is" {
+  : >"$TMP/secrets/cache/redis/redis-password"
+  resolve || fail "the resolver failed"
+  grep -qx 'password=' "$TMP/out/redis/redis-default.conf" || fail "$(cat "$TMP/out/redis/redis-default.conf")"
+}
