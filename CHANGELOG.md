@@ -1,7 +1,35 @@
 # Changelog
 
-## Unreleased
+## 1.4.4
 
+* **Borg UI pinned nine commits past 2.4.14.** The `borg-ui` submodule moves
+  from the v2.4.14 release to karanhudia/borg-ui's main (ecfeb3ff8), which the
+  ioanalytica/borg-ui fork's main matches; upstream has not released it yet.
+  The UI image is `2.4.14-9-gecfeb3ff8`. The agent becomes 0.1.28.9: its
+  urllib3 moves to 2.8.1, so enrolled agents are offered the upgrade. No
+  database migration.
+  * **urllib3 2.8.1 in the agent**, a security release (CVE-2026-141412,
+    CVE-2026-141413, CVE-2026-141414, CVE-2026-141415).
+  * **A backup runs its Borg through the shared job process**
+    (karanhudia/borg-ui#1758), as check, compact and prune already do. A
+    Borg output line over 64 KiB no longer stops the reading, which left Borg
+    hanging on a full pipe until the backup was cancelled.
+  * **A Borg 2 archive delete runs through the shared job process**
+    (karanhudia/borg-ui#1757). A cancel that reaches the delete once Borg has
+    done its work no longer goes on to start the compact; the one-hour limit
+    on both commands is gone.
+  * **A restore keeps a bounded part of Borg's output**
+    (karanhudia/borg-ui#1762): the first and last 1000 lines of each stream
+    in its log, built in a worker thread. A restore that prints a line per
+    file grew the server's memory without a limit and blocked its requests,
+    up to the server being killed for memory.
+  * **A repository's pre-backup hook runs before its path is checked**
+    (karanhudia/borg-ui#1763), so the hook can mount a removable drive or a
+    share that holds the repository.
+  * Backend dependency updates, among them croniter 8.0.0, FastAPI 0.168.3
+    and uvicorn 0.58.0, and frontend updates.
+* **The Borg UI images are built on the current Debian 13 packages**, with
+  sudo 1.9.16p2-3+deb13u8 (CVE-2026-150135).
 * **The agent's MySQL client from the image of 2026-12-22.** The official
   `mysql:8.4.13` image was built anew once more on 2026-12-22. The client
   stays 8.4.13.1 on Oracle Linux 9.9, and OpenSSL 3.5.10-1, libstdc++ and
