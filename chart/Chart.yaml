@@ -47,12 +47,10 @@ annotations:
       image: ghcr.io/ioanalytica/k8s-borg:1.4.4
     - name: k8s-borg-ui
       image: ghcr.io/ioanalytica/k8s-borg-ui:2.4.14-9-gecfeb3ff8
-    - name: redis
-      image: docker.io/redis:7.4-alpine
+    - name: valkey
+      image: docker.io/valkey/valkey:9-alpine
     - name: busybox
       image: docker.io/busybox:1.37
-    - name: kubectl
-      image: docker.io/alpine/kubectl:1.37.2
 
 dependencies:
   - name: common

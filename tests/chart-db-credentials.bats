@@ -3,7 +3,7 @@
 # The credentials resolver: the init container that writes the *.conf files
 # of secretRef database instances. Its script is taken from the rendered
 # console StatefulSet and run by sh (POSIX: no Bash in the default image) with
-# a stub kubectl that serves the Secrets' keys, its /out and /static
+# a stub python3 that serves the Secrets' keys, its /out and /static
 # directories moved below $TMP: the files must be
 # what backup-mariadb / backup-mysql / backup-postgres / backup-mongodb /
 # backup-redis read,
@@ -77,16 +77,14 @@ databases:
         secretRef: { namespace: cache, name: redis, passwordKey: redis-password }
 YAML
 
-  # kubectl get secret -n NS NAME -o jsonpath={.data.KEY} → base64 of
-  # $TMP/secrets/NS/NAME/KEY, as the API serves it.
+  # python3 -I -c CODE NS NAME KEY → $TMP/secrets/NS/NAME/KEY.
   mkdir -p "$TMP/bin" "$TMP/secrets/db/maria" "$TMP/secrets/db/old-maria" "$TMP/secrets/db/pg-creds" \
     "$TMP/secrets/db/mysql" "$TMP/secrets/db/plain-mysql" "$TMP/secrets/cache/valkey" "$TMP/secrets/cache/redis"
-  cat >"$TMP/bin/kubectl" <<EOF
+  cat >"$TMP/bin/python3" <<EOF
 #!/usr/bin/env bash
-key=\${7#jsonpath=\{.data.}; key=\${key%\}}
-base64 <"$TMP/secrets/\$4/\$5/\$key"
+cat "$TMP/secrets/\$4/\$5/\$6"
 EOF
-  chmod +x "$TMP/bin/kubectl"
+  chmod +x "$TMP/bin/python3"
   printf '%s' 'r"oot\pw' >"$TMP/secrets/db/maria/root-password"
   printf '%s' backup >"$TMP/secrets/db/old-maria/username"
   printf '%s' plain >"$TMP/secrets/db/old-maria/password"
@@ -113,7 +111,14 @@ resolve() {
   (cd "$TMP" && PATH="$TMP/bin:$PATH" sh "$TMP/resolve.sh")
 }
 
-@test "the resolver script is POSIX sh: the default image's shell is BusyBox ash" {
+@test "the resolver runs the agent image, pull policy included" {
+  local agent
+  agent="$(helm template rel "$CHART" -n backup -f "$VALUES" --set image.tag=9.9.9 --set image.pullPolicy=Always \
+    | yq 'select(.kind == "StatefulSet") | .spec.template.spec.initContainers[] | select(.name == "resolve-db-credentials") | .image + " " + .imagePullPolicy')"
+  [ "$agent" = "ghcr.io/ioanalytica/k8s-borg:9.9.9 Always" ] || fail "got $agent"
+}
+
+@test "the resolver script is POSIX sh: the agent image's shell is BusyBox ash" {
   command -v shellcheck >/dev/null || skip "shellcheck is not installed"
   resolve || fail "the resolver failed"
   run shellcheck -s sh -S warning "$TMP/resolve.sh"

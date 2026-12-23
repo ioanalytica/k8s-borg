@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+* **The `alpine/kubectl` image is gone.** The init container
+  `resolve-db-credentials`, which reads the Secrets of `secretRef` database
+  instances, runs the agent image and asks the Kubernetes API itself, with the
+  same ServiceAccount and the same get-only Roles. One image less to pull, and
+  none of its open CVEs. `databases.credentialsResolver` is removed; a value
+  still set there has no effect.
+* **The internal cache is Valkey 9 and has no volume.** With
+  `borgUI.redis.mode: internal` the release runs `valkey/valkey:9-alpine`
+  instead of `redis:7.4-alpine`, whose published image lags behind Alpine's
+  package fixes. It is a cache in memory and re-fills after a restart:
+  `borgUI.redis.internal.persistence` is removed, and a value still set there
+  has no effect. **The upgrade deletes the claim `<fullname>-redis-data`** that
+  `persistence.enabled: true` had created; an `existingClaim` is left alone
+  and can be deleted by hand. `mode: external` is unchanged.
+
 ## 1.4.4
 
 * **Borg UI pinned nine commits past 2.4.14.** The `borg-ui` submodule moves

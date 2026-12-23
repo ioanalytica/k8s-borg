@@ -5,8 +5,8 @@
 # attached to the plan, secretRef instances get their get-only Role, and the
 # rendered credentials resolver writes the files backup-mongodb reads. The
 # resolver script is taken from the rendered console StatefulSet and run with
-# a stub kubectl that serves the Secrets' keys, as the API does: base64, and
-# nothing (rc 0) for a key the Secret does not have.
+# a stub python3 that serves the Secrets' keys, and nothing (rc 0) for a
+# key the Secret does not have.
 
 setup() {
   load helpers/common
@@ -51,16 +51,14 @@ databases:
         secretRef: { namespace: db, name: mongo, passwordKey: mongodb-root-password }
 YAML
 
-  # kubectl get secret -n NS NAME -o jsonpath={.data.KEY} → base64 of
-  # $TMP/secrets/NS/NAME/KEY; a '.' in KEY comes escaped as '\.'.
+  # python3 -I -c CODE NS NAME KEY → $TMP/secrets/NS/NAME/KEY, nothing without one.
   mkdir -p "$TMP/bin" "$TMP/secrets/db/ex-admin-backup" "$TMP/secrets/db2/ex-secrets" "$TMP/secrets/db/mongo"
-  cat >"$TMP/bin/kubectl" <<EOF
+  cat >"$TMP/bin/python3" <<EOF
 #!/usr/bin/env bash
-echo "\$*" >>"$TMP/kubectl.calls"
-key=\${7#jsonpath=\{.data.}; key=\${key%\}}; key=\${key//\\\\./.}
-[ ! -e "$TMP/secrets/\$4/\$5/\$key" ] || base64 <"$TMP/secrets/\$4/\$5/\$key"
+echo "\$4 \$5 \$6" >>"$TMP/secret.calls"
+[ ! -e "$TMP/secrets/\$4/\$5/\$6" ] || cat "$TMP/secrets/\$4/\$5/\$6"
 EOF
-  chmod +x "$TMP/bin/kubectl"
+  chmod +x "$TMP/bin/python3"
   printf '%s' "mongodb://backup:p%40ss@ex-0.ex-svc.db.svc.cluster.local:27017/admin?replicaSet=ex&ssl=false" \
     >"$TMP/secrets/db/ex-admin-backup/connectionString.standard"
   printf '%s' 'back@up:x' >"$TMP/secrets/db2/ex-secrets/MONGODB_BACKUP_USER"
@@ -126,7 +124,7 @@ db: ex-admin-backup,mongo" ] || fail "$(yq 'select(.kind == "Role")' <<<"$out")"
     "uri: 'mongodb://backup:p%40ss@ex-0.ex-svc.db.svc.cluster.local:27017/admin?replicaSet=ex&ssl=false'" ] \
     || fail "$(cat "$TMP/out/mongodb/community.conf")"
   [ "$(mode_of "$TMP/out/mongodb/community.conf")" = 600 ]
-  grep -q 'jsonpath={.data.connectionString\\.standard}' "$TMP/kubectl.calls" || fail "$(cat "$TMP/kubectl.calls")"
+  grep -qxF 'db ex-admin-backup connectionString.standard' "$TMP/secret.calls" || fail "$(cat "$TMP/secret.calls")"
 }
 
 @test "user and password keys: the user percent-encoded in the uri, the password a field of its own" {

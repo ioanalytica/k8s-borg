@@ -101,13 +101,12 @@ YAML
 
 # --- third-party images -------------------------------------------------------
 
-@test "the Chart.yaml annotation matches the Redis image in values.yaml" {
-  [ "$(annotation_image redis)" = "$(values_tag redis)" ]
+@test "the Chart.yaml annotation matches the Valkey image in values.yaml" {
+  [ "$(annotation_image valkey)" = "$(values_tag valkey/valkey)" ]
 }
 
-@test "the Chart.yaml annotation matches the init and resolver images in values.yaml" {
+@test "the Chart.yaml annotation matches the init image in values.yaml" {
   [ "$(annotation_image busybox)" = "$(values_tag busybox)" ]
-  [ "$(annotation_image kubectl)" = "$(values_tag alpine/kubectl)" ]
 }
 
 @test "the Chart.yaml annotation lists every image values.yaml names, and no other" {
@@ -118,7 +117,7 @@ YAML
   local listed named
   listed="$(annotation_images | sort)"
   named="$(values_images | sed "s|:\$|:$(chart_app_version)|" | sort)"
-  [ "$(wc -l <<<"$named")" -ge 5 ] || fail "values_images found only: $named"
+  [ "$(wc -l <<<"$named")" -ge 4 ] || fail "values_images found only: $named"
   [ "$listed" = "$named" ] || fail "artifacthub.io/images lists
 $listed
 values.yaml names
