@@ -27,7 +27,7 @@ Image pull secrets for all images in this chart.
 {{- end -}}
 
 {{/*
-Internal Redis pod name/image (borgUI.redis.mode=internal).
+Internal cache pod (Valkey) name/image (borgUI.redis.mode=internal).
 */}}
 {{- define "k8s-borg.redis.fullname" -}}
 {{- printf "%s-redis" (include "common.names.fullname" .) -}}
@@ -1320,8 +1320,8 @@ it expands or runs.
 {{- define "k8s-borg.dbResolverInitContainer" -}}
 {{- if (include "k8s-borg.dbResolverEnabled" .) }}
 - name: resolve-db-credentials
-  image: {{ .Values.databases.credentialsResolver.image.repository }}:{{ .Values.databases.credentialsResolver.image.tag }}
-  imagePullPolicy: {{ .Values.databases.credentialsResolver.image.pullPolicy }}
+  image: {{ include "k8s-borg.image" . | quote }}
+  imagePullPolicy: {{ .Values.image.pullPolicy | quote }}
   # Secret volumes are 0600 root:root and the generated files must retain that
   # mode, so this narrowly scoped init container has to run as root.
   securityContext:
@@ -1334,7 +1334,7 @@ it expands or runs.
     - /bin/sh
     - -c
     - |
-      # POSIX sh: the default image's shell is BusyBox ash, no Bash.
+      # POSIX sh: /bin/sh is BusyBox ash, no Bash.
       set -eu
       nl='
       '
@@ -1351,16 +1351,11 @@ it expands or runs.
         done
         rep_out=$rep_out$rep_v
       }
-      # A '.' in a key (connectionString.standard) is escaped for jsonpath. No
-      # pipe from kubectl: without pipefail its failure would go unnoticed.
-      get_key() {
-        rep "$3" . '\.'
-        get_key_b64=$(kubectl get secret -n "$1" "$2" -o "jsonpath={.data.$rep_out}") || return
-        printf '%s' "$get_key_b64" | base64 -d
-      }
       # key NS SECRET KEY — the value followed by an x, which the caller strips:
       # a command substitution would drop the value's trailing line breaks.
-      key() { get_key "$@" && printf x; }
+      key() { python3 -I -c "$secret_key" "$@" && printf x; }
+      # files/k8s-secret-key.py: NS SECRET KEY → the value.
+      secret_key={{ include "k8s-borg.shellQuote" (.Files.Get "files/k8s-secret-key.py" | trim) | nindent 6 | trim }}
       # one_line WHAT VALUE — refuse a line break where the file cannot carry one.
       one_line() {
         case "$2" in

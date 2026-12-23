@@ -802,42 +802,6 @@
               "default": []
             }
           }
-        },
-        "credentialsResolver": {
-          "description": "Image for the secretRef resolver init container The init container runs a POSIX sh script: any image with kubectl, sh, base64, od and awk will do (BusyBox's are enough, Bash is not needed).",
-          "type": "object",
-          "properties": {
-            "image": {
-              "description": "Resolver image",
-              "type": "object",
-              "properties": {
-                "repository": {
-                  "description": "Resolver image repository",
-                  "type": [
-                    "string",
-                    "number"
-                  ],
-                  "default": "alpine/kubectl"
-                },
-                "tag": {
-                  "description": "Resolver image tag",
-                  "type": [
-                    "string",
-                    "number"
-                  ],
-                  "default": "1.37.2"
-                },
-                "pullPolicy": {
-                  "description": "Resolver image pull policy",
-                  "type": [
-                    "string",
-                    "number"
-                  ],
-                  "default": "IfNotPresent"
-                }
-              }
-            }
-          }
         }
       }
     },
@@ -1823,7 +1787,7 @@
               "default": ""
             },
             "internal": {
-              "description": "Internal Redis pod (mode=internal).",
+              "description": "Internal cache pod, Valkey (mode=internal).",
               "type": "object",
               "properties": {
                 "image": {
@@ -1844,7 +1808,7 @@
                         "string",
                         "number"
                       ],
-                      "default": "redis"
+                      "default": "valkey/valkey"
                     },
                     "tag": {
                       "description": "Redis image tag",
@@ -1852,7 +1816,7 @@
                         "string",
                         "number"
                       ],
-                      "default": "7.4-alpine"
+                      "default": "9-alpine"
                     },
                     "pullPolicy": {
                       "description": "Redis image pull policy",
@@ -1879,45 +1843,6 @@
                     "number"
                   ],
                   "default": "allkeys-lru"
-                },
-                "persistence": {
-                  "description": "Persistence for the Redis pod. A cache survives a Redis-pod restart if enabled; otherwise it just re-fills. Off by default — the win here is surviving UI-pod rolls, which needs only a separate pod, not a PVC.",
-                  "type": "object",
-                  "properties": {
-                    "enabled": {
-                      "description": "Keep the Redis data on a PersistentVolumeClaim",
-                      "type": [
-                        "boolean",
-                        "integer",
-                        "string"
-                      ],
-                      "default": false
-                    },
-                    "existingClaim": {
-                      "description": "Use an existing claim (the chart creates none)",
-                      "type": [
-                        "string",
-                        "number"
-                      ],
-                      "default": ""
-                    },
-                    "storageClassName": {
-                      "description": "StorageClass of the claim (empty = the cluster default)",
-                      "type": [
-                        "string",
-                        "number"
-                      ],
-                      "default": ""
-                    },
-                    "size": {
-                      "description": "Size of the claim",
-                      "type": [
-                        "string",
-                        "number"
-                      ],
-                      "default": "1Gi"
-                    }
-                  }
                 },
                 "resources": {
                   "description": "Redis pod resources",

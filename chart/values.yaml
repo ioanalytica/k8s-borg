@@ -419,14 +419,6 @@ databases:
     #      name: valkey
     #      passwordKey: password
     #      # usernameKey: username  # read the user from the Secret instead
-  ## @param databases.credentialsResolver Image for the secretRef resolver init container
-  ##   The init container runs a POSIX sh script: any image with kubectl, sh,
-  ##   base64, od and awk will do (BusyBox's are enough, Bash is not needed).
-  credentialsResolver:
-    image:
-      repository: alpine/kubectl
-      tag: 1.37.2
-      pullPolicy: IfNotPresent
 
 ## @section Node backup (DaemonSet)
 ##
@@ -876,8 +868,10 @@ borgUI:
   containerSecurityContext: ~
   ## Archive-listing cache backend for the Borg UI server.
   ##   disabled → the server keeps its in-memory cache (lost on every UI-pod roll).
-  ##   internal → deploy a dedicated Redis pod (its OWN Deployment, NOT a sidecar —
+  ##   internal → deploy a dedicated Valkey pod (its OWN Deployment, NOT a sidecar —
   ##              survives UI-pod rolls and, if scaled, is shared across workers).
+  ##              A pure cache in memory, without a volume: it re-fills after a
+  ##              restart of its own.
   ##   external → point the server at an existing Redis instance.
   ## The server auto-selects Redis over in-memory when REDIS_URL/REDIS_HOST is set.
   redis:
@@ -891,25 +885,17 @@ borgUI:
       existingSecretKey: ""
     ## @param borgUI.redis.cacheTtlMinutes Cached-listing TTL in minutes (matches the UI). Empty → server default (120). Reconciled into the DB by the reconcile Job.
     cacheTtlMinutes: ""
-    ## Internal Redis pod (mode=internal).
+    ## Internal cache pod, Valkey (mode=internal).
     internal:
       image:
         registry: docker.io
-        repository: redis
-        tag: "7.4-alpine"
+        repository: valkey/valkey
+        tag: "9-alpine"
         pullPolicy: IfNotPresent
       ## @param borgUI.redis.internal.maxmemory Redis maxmemory cap (cache size)
       maxmemory: "256mb"
       ## @param borgUI.redis.internal.maxmemoryPolicy Eviction policy when full
       maxmemoryPolicy: "allkeys-lru"
-      ## Persistence for the Redis pod. A cache survives a Redis-pod restart if
-      ## enabled; otherwise it just re-fills. Off by default — the win here is
-      ## surviving UI-pod rolls, which needs only a separate pod, not a PVC.
-      persistence:
-        enabled: false
-        existingClaim: ""
-        storageClassName: ""
-        size: 1Gi
       ## @param borgUI.redis.internal.resources Redis pod resources
       resources: {}
       ## @param borgUI.redis.internal.nodeSelector Redis pod nodeSelector
