@@ -284,8 +284,11 @@ restore_check() {
   RENDERED="$(render "${AGENTS[@]}" --set borg.restoreCheck=null)"
   [ -z "$(object ConfigMap rel-k8s-borg-restore-check-schedules)" ] || fail "a ConfigMap without values"
   # An emptied perHost, as text or a list, is none either.
-  notes "${AGENTS[@]}" --set-string borg.restoreCheck.perHost= >/dev/null
-  notes "${AGENTS[@]}" --set-json 'borg.restoreCheck.perHost=[]' >/dev/null
+  local empty
+  for empty in '""' '[]'; do
+    out="$(notes "${AGENTS[@]}" --set-json "borg.restoreCheck.perHost=$empty")"
+    [[ "$out" == NOTES:* ]] || fail "perHost=$empty: no notes: $out"
+  done
 }
 
 @test "restore checks reach the agent pods as JSON, an unquoted off as off" {

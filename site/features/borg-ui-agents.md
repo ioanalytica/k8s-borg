@@ -165,7 +165,8 @@ The agents apply the restore check when they start, and a change rolls the
 console pod and the node pods that run as agents. A cron, path list or time
 zone changed in Borg UI is set back at the next start. An entry removed from
 the values removes the schedule from Borg UI, unless its cron or paths were
-changed there since (the record is `/etc/borg-ui-agent/restore-check-schedule-owned`).
+changed or Full Archive was turned on there since (the record is
+`/etc/borg-ui-agent/restore-check-schedule-owned`).
 One set by hand in a release without `borg.restoreCheck` stays. `off` removes
 the schedule whoever set it. The path list stays in Borg UI in each case.
 

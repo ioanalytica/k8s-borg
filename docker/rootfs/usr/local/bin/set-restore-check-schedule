@@ -25,7 +25,8 @@
 #
 # Ownership: the cron and paths set here are recorded in
 # $BORG_RESTORE_CHECK_SCHEDULE_OWNED, and with none configured only a schedule
-# that still has both is removed (borgui-schedule.sh).
+# that still has both is removed (borgui-schedule.sh). One switched to "Full
+# Archive" in Borg UI since was made another check by hand: it stays.
 #
 #   BORG_UI_SERVER      e.g. http://k8s-borg-ui.borg.svc.cluster.local:8081
 #   BORG_REPO           repository path/URL (used to locate the repo record)
