@@ -14,10 +14,11 @@
     doing that, and the check's log says so. The comparison reads the chosen
     paths from the repository a second time.
   * **A dialog asks about usage analytics** after login, unless the user has
-    answered before or has turned analytics off (karanhudia/borg-ui#1730). No
-    page view or usage event is sent before "Allow analytics". Error reports
-    do not wait for the answer: they are sent until it is "No thanks". Both
-    can be changed in Settings > Preferences.
+    answered before or has turned analytics off (karanhudia/borg-ui#1730). The
+    web UI sends no page view or usage event before "Allow analytics". Error
+    reports and the usage events of the MCP server (tool names and outcomes)
+    do not wait for the answer: they are sent until it is "No thanks". The
+    answer can be changed in Settings > Preferences.
   * **Enter verifies the two-factor code** at login (karanhudia/borg-ui#1784).
   * **HTML notification mails** show names, paths and messages with characters
     such as `<` and `&` as they are (karanhudia/borg-ui#1778).
