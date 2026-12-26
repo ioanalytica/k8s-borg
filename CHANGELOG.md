@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+* **Restore checks from the values.** `borg.restoreCheck` sets the schedule of
+  Borg UI's restore check and the paths it restores, for all agent pods
+  (`default`) or per pod hostname (`perHost`), as `borg.checkSchedule` does for
+  `borg check`. The new `set-restore-check-schedule` applies it when an agent
+  pod starts. Nothing is configured by default, and a restore check set by hand
+  in Borg UI stays in a release that configures none. See
+  [Restore checks](https://k8s-borg.ioanalytica.com/features/borg-ui-agents#restore-checks).
+
 ## 1.5.1
 
 * **Borg UI 2.4.15 and a new agent.** The `borg-ui` submodule moves from

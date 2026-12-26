@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 #
-# Check and backup schedules of the managed agents. Each agent pod applies the
+# Check, restore-check and backup schedules of the managed agents. Each agent pod applies the
 # perHost entry for its own hostname once, at start: the console pod's hostname
 # is cluster.nodeName, a node pod's "k8s-borg-<node name>". So a schedule change
 # has to roll the pods that apply it, and only those, and the install notes
@@ -262,4 +262,119 @@ cronjob_spec() {
   out="$(notes "${AGENTS[@]}" --set 'borg.checkSchedule.default=0 3 * * *')"
   [[ "$out" == NOTES:* ]] || fail "no notes: $out"
   [[ "$out" != *WARNING* ]] || fail "$out"
+}
+
+# --- restore checks ------------------------------------------------------------
+
+# restore_values — writes stdin to a values file and names it.
+restore_values() { cat >"$BATS_TEST_TMPDIR/restore.yaml"; RESTORE=(-f "$BATS_TEST_TMPDIR/restore.yaml"); }
+
+# restore_check HOST — the entry a pod with that hostname finds, as JSON.
+restore_check() {
+  object ConfigMap rel-k8s-borg-restore-check-schedules \
+    | yq -r ".data.\"$1_restore_check_schedule\"" | jq -cS .
+}
+
+@test "no restore check is configured by default" {
+  RENDERED="$(render "${AGENTS[@]}")"
+  [ -z "$(object ConfigMap rel-k8s-borg-restore-check-schedules)" ] || fail "a ConfigMap by default"
+}
+
+@test "values from before restoreCheck render (--reuse-values)" {
+  RENDERED="$(render "${AGENTS[@]}" --set borg.restoreCheck=null)"
+  [ -z "$(object ConfigMap rel-k8s-borg-restore-check-schedules)" ] || fail "a ConfigMap without values"
+  # An emptied perHost, as text or a list, is none either.
+  local empty
+  for empty in '""' '[]'; do
+    out="$(notes "${AGENTS[@]}" --set-json "borg.restoreCheck.perHost=$empty")"
+    [[ "$out" == NOTES:* ]] || fail "perHost=$empty: no notes: $out"
+  done
+}
+
+@test "restore checks reach the agent pods as JSON, an unquoted off as off" {
+  restore_values <<'YAML'
+borg:
+  restoreCheck:
+    default:
+      schedule: "5 3 * * *"
+      paths: [node/etc/hostname, 'node/etc/a "b" & c']
+    perHost:
+      k8s-borg-mycluster:
+        schedule: "20 5 * * 0"
+        paths: [mnt/data/config.yaml]
+      k8s-borg-node01:
+        schedule: "35 3 * * *"
+      k8s-borg-node02:
+        schedule: off
+YAML
+  RENDERED="$(render "${AGENTS[@]}" "${RESTORE[@]}")"
+  [ "$(restore_check default)" = '{"paths":["node/etc/hostname","node/etc/a \"b\" & c"],"schedule":"5 3 * * *"}' ] || fail "$(restore_check default)"
+  [ "$(restore_check k8s-borg-mycluster)" = '{"paths":["mnt/data/config.yaml"],"schedule":"20 5 * * 0"}' ] || fail "$(restore_check k8s-borg-mycluster)"
+  # Nothing of the default is mixed in.
+  [ "$(restore_check k8s-borg-node01)" = '{"paths":[],"schedule":"35 3 * * *"}' ] || fail "$(restore_check k8s-borg-node01)"
+  [ "$(restore_check k8s-borg-node02)" = '{"paths":[],"schedule":"off"}' ] || fail "$(restore_check k8s-borg-node02)"
+  # Both kinds of agent pods mount it where their script looks.
+  for pod in "StatefulSet rel-k8s-borg-app" "DaemonSet rel-k8s-borg-node"; do
+    # shellcheck disable=SC2086
+    out="$(object $pod)"
+    grep -A1 -- '- name: BORG_RESTORE_CHECK_SCHEDULE_DIR$' <<<"$out" | grep -q 'value: /etc/borg-restore-check-schedules$' || fail "$pod: no env"
+    grep -q 'mountPath: /etc/borg-restore-check-schedules$' <<<"$out" || fail "$pod: no mount"
+    grep -A2 -- '- name: restore-check-schedules$' <<<"$out" | grep -q 'name: rel-k8s-borg-restore-check-schedules$' || fail "$pod: no volume"
+  done
+}
+
+@test "a changed restore-check path rolls the console pod and the node pods" {
+  local set=(--set 'borg.restoreCheck.default.schedule=5 3 * * *')
+  before="$(checksums "${AGENTS[@]}" "${set[@]}" --set 'borg.restoreCheck.default.paths={node/etc/hostname}')"
+  after="$(checksums "${AGENTS[@]}" "${set[@]}" --set 'borg.restoreCheck.default.paths={node/etc/fstab}')"
+  [ "$(changed "$before" "$after")" = "console checksum/restore-check-schedules node checksum/restore-check-schedules" ] \
+    || fail "changed: $(changed "$before" "$after")"
+}
+
+# refused MESSAGE ARGS… — the chart stops with MESSAGE.
+refused() {
+  local message="$1"; shift
+  run render "$@"
+  [ "$status" -ne 0 ] || fail "rendered: $*"
+  [[ "$output" == *"$message"* ]] || fail "$*: $output"
+}
+
+@test "a restore check that cannot work is refused" {
+  local d=borg.restoreCheck.default h=borg.restoreCheck.perHost.k8s-borg-node01
+  refused "$d has paths but no schedule" "${AGENTS[@]}" --set "$d.paths={node/etc/hostname}"
+  refused "$h has paths but no schedule" "${AGENTS[@]}" --set "$h.paths={node/etc/hostname}"
+  refused "$h needs a schedule" "${AGENTS[@]}" --set-json "$h={}"
+  refused "$h must be a map with schedule and paths" "${AGENTS[@]}" --set "$h=off" --skip-schema-validation
+  refused '"/node/etc/hostname" starts with a slash' "${AGENTS[@]}" --set "$d.schedule=5 3 * * *" --set "$d.paths={/node/etc/hostname}"
+  refused "borg.restoreCheck.perHost.default:" "${AGENTS[@]}" --set borg.restoreCheck.perHost.default.schedule=off
+  # The type of a schedule: by the schema, and by the chart without it.
+  local bad
+  for bad in "$d" "$h"; do
+    run render "${AGENTS[@]}" --set-json "$bad.schedule=[\"5 3 * * *\"]"
+    [ "$status" -ne 0 ] || fail "rendered a list as $bad.schedule"
+    refused "$bad.schedule must be a cron in quotes" "${AGENTS[@]}" --set-json "$bad.schedule=[\"5 3 * * *\"]" --skip-schema-validation
+    refused "$bad.schedule must be a cron in quotes" "${AGENTS[@]}" --set "$bad.schedule=true"
+  done
+  refused '"mnt/report " starts or ends with white space' "${AGENTS[@]}" --set "$d.schedule=5 3 * * *" --set-json "$d.paths=[\"mnt/report \"]"
+  refused "$d.paths: \"\" is no path" "${AGENTS[@]}" --set "$d.schedule=5 3 * * *" --set-json "$d.paths=[\"\"]"
+}
+
+@test "the console pod needs paths in cronjob mode, where no backup has the canary" {
+  local cronjob=(--set cluster.mode=agent --set node.backupMode=agent) canary=(--set 'borg.restoreCheck.default.schedule=5 3 * * *')
+  local console=borg.restoreCheck.perHost.k8s-borg-mycluster
+  refused 'the console pod "k8s-borg-mycluster" needs paths' "${cronjob[@]}" "${canary[@]}"
+  refused 'the console pod "k8s-borg-mycluster" needs paths' "${cronjob[@]}" --set "$console.schedule=5 3 * * *"
+  # Its own entry settles it, as do paths for all, plan mode, or no console agent.
+  render "${cronjob[@]}" "${canary[@]}" --set "$console.schedule=off" >/dev/null
+  render "${cronjob[@]}" "${canary[@]}" --set "$console.schedule=5 4 * * *" --set "$console.paths={mnt/data/a}" >/dev/null
+  render "${cronjob[@]}" "${canary[@]}" --set 'borg.restoreCheck.default.paths={mnt/data/a}' >/dev/null
+  render "${AGENTS[@]}" "${canary[@]}" >/dev/null
+  render --set node.backupMode=agent "${canary[@]}" >/dev/null
+}
+
+@test "the install notes name a restore-check key that is no pod's hostname" {
+  out="$(notes "${AGENTS[@]}" --set 'borg.restoreCheck.perHost.console.schedule=off' \
+    --set 'borg.restoreCheck.perHost.k8s-borg-node01.schedule=off')"
+  [[ "$out" == *"• borg.restoreCheck.perHost.console"* ]] || fail "$out"
+  [[ "$out" != *"• borg.restoreCheck.perHost.k8s-borg-node01"* ]] || fail "$out"
 }

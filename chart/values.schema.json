@@ -422,6 +422,81 @@
             }
           }
         },
+        "restoreCheck": {
+          "description": "Scheduled restore checks: Borg UI restores files of the latest archive to a temporary directory on the agent and compares them with the archive. Each entry holds a schedule (a cron in `timezone`, or \"off\") and the paths to restore; perHost has the same POD-HOSTNAME keys as checkSchedule, and an entry there replaces `default` as a whole, paths included. When an agent pod starts it applies its own entry via `set-restore-check-schedule`; a change rolls the agent pods, so that they apply it. An entry removed from here removes the schedule from Borg UI too, unless its cron or paths were changed or Full Archive was turned on there since; a schedule set by hand in Borg UI is left alone. \"off\" removes it whoever set it. Paths are paths in the archive, without a leading slash: \"node/etc/hostname\" in a node's archive, \"mnt/...\" in the cluster's. Keep them small, they are read from the repository twice. Without paths Borg UI adds a small canary file to the backups of its plans and restores that; the console pod needs paths with cluster.backupMode=cronjob, whose backups have no canary. Leave all empty to create no schedules.",
+          "type": "object",
+          "properties": {
+            "default": {
+              "description": "The entry of every pod without one in perHost",
+              "type": "object",
+              "properties": {
+                "schedule": {
+                  "description": "Fallback cron for pods without a perHost entry (empty = no default, \"off\" = remove every pod's restore-check schedule)",
+                  "type": [
+                    "string",
+                    "boolean"
+                  ],
+                  "default": ""
+                },
+                "paths": {
+                  "description": "Paths in the archive to restore, e.g. [node/etc/hostname, node/etc/systemd] (empty = Borg UI's canary file)",
+                  "type": [
+                    "array",
+                    "object",
+                    "string"
+                  ],
+                  "maxProperties": 0,
+                  "maxLength": 0,
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": []
+                }
+              }
+            },
+            "perHost": {
+              "description": "Schedule and paths per pod hostname: cluster.nodeName for the console pod, \"k8s-borg-<node name>\" for a node pod, e.g. { k8s-borg-mycluster: { schedule: \"20 5 * * 0\", paths: [mnt/nfs/data/app/config.yaml] }, k8s-borg-node02: { schedule: \"off\" } }",
+              "type": [
+                "object",
+                "array",
+                "string"
+              ],
+              "maxItems": 0,
+              "maxLength": 0,
+              "additionalProperties": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "schedule": {
+                    "description": "Cron, or \"off\" for no restore check",
+                    "type": [
+                      "string",
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "paths": {
+                    "description": "Paths in the archive to restore, e.g. [node/etc/hostname, node/etc/systemd] (empty = Borg UI's canary file)",
+                    "type": [
+                      "array",
+                      "object",
+                      "string",
+                      "null"
+                    ],
+                    "maxProperties": 0,
+                    "maxLength": 0,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "default": {}
+            }
+          }
+        },
         "backupSchedule": {
           "description": "Scheduled backups (borg create via a server-side backup plan). Same shape and POD-HOSTNAME keys as checkSchedule; each agent pod applies its own cron via `register-backup-plan`, mounted at BORG_BACKUP_SCHEDULE_DIR. The console pod registers a plan only with cluster.backupMode=plan. Sources/excludes come from node.include/exclude and cluster.include/exclude (the /root/.borg pattern files), not from here. Leave both empty to create plans without a schedule (they can still be run manually). A change rolls the agent pods, as above; a removed schedule turns the plan's schedule off, and \"off\" keeps a pod's plan off `default`.",
           "type": "object",

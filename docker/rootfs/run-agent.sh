@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Enroll this host as a Borg UI managed agent, register its own repository and set
-# its check-schedule (all idempotent), then run the agent.
+# its check and restore-check schedules (all idempotent), then run the agent.
 #
 # The provisioning steps form a DEPENDENCY CHAIN — enrolment → repo → plan — and
 # are executed FAIL-FAST: if a precondition step fails, the script dies (the pod
@@ -13,8 +13,8 @@
 # than failing forever.
 #
 # The heavy lifting lives in standalone commands (also runnable by hand on a
-# node): `register-repo`, `set-check-schedule`, `register-backup-plan`. This script
-# orchestrates them and shares ONE admin bearer token via BORG_UI_JWT — a PAT
+# node): `register-repo`, `set-check-schedule`, `set-restore-check-schedule`,
+# `register-backup-plan`. This script orchestrates them and shares ONE admin bearer token via BORG_UI_JWT — a PAT
 # (BORG_UI_ADMIN_PAT) when available, else a user/password JWT login as fallback.
 #
 set -euo pipefail
@@ -23,9 +23,11 @@ set -euo pipefail
 . "${BORG_LIB_DIR:-/usr/local/lib}/borgui-common.sh"
 
 : "${BORG_UI_CONFIG:=/etc/borg-ui-agent/config.toml}"   # <- the fix: never empty
-# The check schedule set-check-schedule set itself (see there).
+# The schedules set-check-schedule and set-restore-check-schedule set themselves
+# (borgui-schedule.sh).
 : "${BORG_CHECK_SCHEDULE_OWNED:=/etc/borg-ui-agent/check-schedule-owned}"
-export BORG_CHECK_SCHEDULE_OWNED
+: "${BORG_RESTORE_CHECK_SCHEDULE_OWNED:=/etc/borg-ui-agent/restore-check-schedule-owned}"
+export BORG_CHECK_SCHEDULE_OWNED BORG_RESTORE_CHECK_SCHEDULE_OWNED
 
 if [ "${BORG_UI_AGENT:-}" = "true" ]; then
   borgui_require_server
@@ -56,9 +58,9 @@ if [ "${BORG_UI_AGENT:-}" = "true" ]; then
       echo "Stale enrolment: config present but the server has no queueable agent '${BORG_UI_AGENT_NAME}' (server re-created?) — re-enrolling." >&2
       rm -f "$BORG_UI_CONFIG"
     fi
-    # A server that does not know this agent got no check schedule from it
-    # either: a matching one there was set by hand.
-    rm -f "$BORG_CHECK_SCHEDULE_OWNED"
+    # A server that does not know this agent got no schedule from it either: a
+    # matching one there was set by hand.
+    rm -f "$BORG_CHECK_SCHEDULE_OWNED" "$BORG_RESTORE_CHECK_SCHEDULE_OWNED"
     echo "Enrolling '${BORG_UI_AGENT_NAME}' at ${BORG_UI_SERVER} …"
 
     # admin token -> one-time enrollment token
@@ -79,12 +81,12 @@ if [ "${BORG_UI_AGENT:-}" = "true" ]; then
     echo "Enrolled (agent id ${agent_id})."
   fi
 
-  # --- 2) server-side config: repo -> {check-schedule, backup plan} ----------
+  # --- 2) server-side config: repo -> {check schedules, backup plan} ---------
   # Declarative and idempotent, run every start so it self-heals across rollouts.
   # FAIL-FAST on the dependency chain: register-repo is a hard precondition for the
   # schedule and the plan, so a failure aborts (the pod retries) rather than
-  # continuing into a half-provisioned agent. The check-schedule is auxiliary
-  # (repo integrity, nothing depends on it) and stays best-effort.
+  # continuing into a half-provisioned agent. The check and restore-check
+  # schedules are auxiliary (nothing depends on them) and stay best-effort.
   #
   # register-backup-plan is gated by BORG_REGISTER_PLAN (default true): when the
   # backups are driven elsewhere (e.g. a k8s CronJob) the agent still enrols and
@@ -92,6 +94,7 @@ if [ "${BORG_UI_AGENT:-}" = "true" ]; then
   # NO backup plan of its own.
   register-repo || borgui_die "repo registration failed — cannot configure schedule/plan"
   set-check-schedule || echo "WARN: check-schedule setup failed — continuing (auxiliary)." >&2
+  set-restore-check-schedule || echo "WARN: restore-check-schedule setup failed — continuing (auxiliary)." >&2
   if [ "${BORG_REGISTER_PLAN:-true}" = "true" ]; then
     # The plan takes the roots that exist now; the database dumps are written
     # later, by its pre-backup hooks. Their directory is created first, so that

@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+#
+# Set the Borg UI restore-check schedule for this node's repository from
+# config: when Borg UI restores files of the latest archive to a temporary
+# directory on this agent, and which. Declarative: a cron, path list or time
+# zone that differs in Borg UI is replaced, a paused schedule turned on again.
+#
+# Standalone command — also called by run-agent.sh. Auth (borgui-common.sh) is
+# PAT-first: BORG_UI_ADMIN_PAT when it works, else BORG_UI_ADMIN_USER/PASS; a
+# parent may share a resolved token via BORG_UI_JWT to skip re-auth.
+#
+# The config is a ConfigMap projected as a directory of files, one JSON object
+# per key — first match wins, and it counts as a whole:
+#   1. $BORG_RESTORE_CHECK_SCHEDULE_DIR/<repo_name>_restore_check_schedule
+#   2. $BORG_RESTORE_CHECK_SCHEDULE_DIR/default_restore_check_schedule
+#   3. none  ->  only a schedule this script set itself is removed
+#   {"schedule": "5 3 * * *", "paths": ["node/etc/hostname"]}
+# "paths" are paths in the archive. Without any, Borg UI adds a small canary
+# to the backups of its plans and restores that. The schedule "off" removes the
+# repository's restore-check schedule, whoever set it, and keeps a pod with
+# that per-repo key off the fallback. Removing a schedule leaves the path list
+# in Borg UI as it is.
+#
+# Borg UI's "Full Archive" is turned off: with it, the paths would not count.
+#
+# Ownership: the cron and paths set here are recorded in
+# $BORG_RESTORE_CHECK_SCHEDULE_OWNED, and with none configured only a schedule
+# that still has both is removed (borgui-schedule.sh). One switched to "Full
+# Archive" in Borg UI since was made another check by hand: it stays.
+#
+#   BORG_UI_SERVER      e.g. http://k8s-borg-ui.borg.svc.cluster.local:8081
+#   BORG_REPO           repository path/URL (used to locate the repo record)
+#   BORG_UI_AGENT_NAME  optional; repo/agent name. Default: pod hostname.
+#   BORG_CHECK_TIMEZONE optional; default $TZ, else the server default.
+#   BORG_RESTORE_CHECK_SCHEDULE_DIR    optional; default /etc/borg-ui-agent/restore-check-schedules
+#   BORG_RESTORE_CHECK_SCHEDULE_OWNED  optional; default /etc/borg-ui-agent/restore-check-schedule-owned
+#   BORG_UI_ADMIN_PAT   preferred admin credential (bootstrap-minted PAT)
+#   BORG_UI_ADMIN_USER  admin user   (fallback when no working PAT)
+#   BORG_UI_ADMIN_PASS  admin password (fallback when no working PAT)
+#   BORG_UI_JWT         optional; a pre-resolved token shared by a parent
+#
+set -euo pipefail
+
+# shellcheck source=../lib/borgui-common.sh
+. "${BORG_LIB_DIR:-/usr/local/lib}/borgui-common.sh"
+# shellcheck source=../lib/borgui-schedule.sh
+. "${BORG_LIB_DIR:-/usr/local/lib}/borgui-schedule.sh"
+
+borgui_require_server
+: "${BORG_REPO:?set BORG_REPO to locate the repository record}"
+
+: "${REPO_NAME:=${BORG_UI_AGENT_NAME:-$(hostname)}}"
+: "${BORG_RESTORE_CHECK_SCHEDULE_DIR:=/etc/borg-ui-agent/restore-check-schedules}"
+: "${BORG_RESTORE_CHECK_SCHEDULE_OWNED:=/etc/borg-ui-agent/restore-check-schedule-owned}"
+timezone="${BORG_CHECK_TIMEZONE:-${TZ:-}}"
+
+config=$(borgui_resolve_cron "" "${BORG_RESTORE_CHECK_SCHEDULE_DIR}" "_restore_check_schedule")
+
+# "<cron> <paths as JSON>": the state compared with Borg UI's and recorded. The
+# paths are stripped as Borg UI stores them; the chart refuses one that changes.
+state=""
+if [ -n "$config" ]; then
+  state=$(printf '%s' "$config" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+cron = d["schedule"].strip()
+print("off" if cron == "off" else cron + " " + json.dumps([p.strip() for p in d.get("paths") or []]))') \
+    || borgui_die "cannot read the restore-check schedule configured for '${REPO_NAME}': ${config}"
+fi
+
+schedule_current() {
+  TZ_VAL="$timezone" python3 -c '
+import json, os, sys
+d = json.load(sys.stdin)
+cron = d.get("restore_check_cron_expression") or ""
+state = ""
+if cron:
+    state = cron + " " + json.dumps(d.get("restore_check_paths") or [])
+    if d.get("restore_check_full_archive"):
+        state += " full archive"
+tz = os.environ["TZ_VAL"]
+runs = d.get("enabled") and (not tz or d.get("timezone") == tz)
+print(("1" if runs else "0") + "\t" + state)'
+}
+
+schedule_payload() {
+  printf '%s' "$config" | TZ_VAL="$timezone" python3 -c '
+import json, os, sys
+d = json.load(sys.stdin)
+b = {"cron_expression": d["schedule"].strip(), "schedule_enabled": True,
+     "paths": [p.strip() for p in d.get("paths") or []], "full_archive": False}
+if os.environ["TZ_VAL"]:
+    b["timezone"] = os.environ["TZ_VAL"]
+print(json.dumps(b))'
+}
+
+borgui_apply_schedule "restore-check schedule" restore-check-schedule _restore_check_schedule \
+  "$state" "$BORG_RESTORE_CHECK_SCHEDULE_OWNED"

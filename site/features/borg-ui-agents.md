@@ -118,6 +118,62 @@ borg:
 A removed backup schedule turns the plan's schedule off, as
 `register-backup-plan` rewrites the whole plan.
 
+## Restore checks
+
+A restore check of Borg UI restores files of a repository's latest archive to
+a temporary directory on the agent, verifies them and removes them again.
+`borg.restoreCheck` sets its schedule and what it restores. The keys are the
+pod hostnames of the [check and backup schedules](#check-and-backup-schedules),
+and the cron runs in `timezone`:
+
+```yaml
+borg:
+  restoreCheck:
+    default:
+      schedule: "5 3 * * *"
+      paths: [node/etc/hostname, node/etc/systemd]
+    perHost:
+      k8s-borg-mycluster:                   # the console pod: cluster.nodeName
+        schedule: "20 5 * * 0"
+        paths: [mnt/nfs/data/app/config.yaml]
+      k8s-borg-node02:
+        schedule: "off"                     # no restore check on node02
+```
+
+An entry in `perHost` replaces `default` as a whole: the paths of `default` are
+not used for a pod with an entry of its own.
+
+- **`paths`** are paths in the archive, files or directories, without a leading
+  slash: `node/etc/hostname` in a node's archive, `mnt/…` in the cluster's. A
+  path that is not in the archive fails the check. An agent from 0.1.29 on
+  compares the restored files with the archive by size and SHA-256; an older
+  one only makes sure that they can be extracted. The comparison reads the
+  paths from the repository a second time, so keep them small.
+- **Without `paths`** Borg UI adds a small canary file to the backups it runs
+  and restores that. The first check needs a backup made since. The backups of
+  the cluster CronJob have no canary: with `cluster.backupMode=cronjob` the
+  chart refuses a restore check without paths for the console pod.
+- Borg UI's **Full Archive** cannot be set from the values, and is turned off
+  for a repository whose restore check is.
+
+Pick a minute at which no backup of the repository runs or has just ended. A
+restore check fails at once while Borg UI lists the repository's archives,
+which it does after a backup
+([karanhudia/borg-ui#1787](https://github.com/karanhudia/borg-ui/issues/1787)).
+
+The agents apply the restore check when they start, and a change rolls the
+console pod and the node pods that run as agents. A cron, path list or time
+zone changed in Borg UI is set back at the next start. An entry removed from
+the values removes the schedule from Borg UI, unless its cron or paths were
+changed or Full Archive was turned on there since (the record is
+`/etc/borg-ui-agent/restore-check-schedule-owned`).
+One set by hand in a release without `borg.restoreCheck` stays. `off` removes
+the schedule whoever set it. The path list stays in Borg UI in each case.
+
+The option "restore check after backup" of a backup plan is not part of the
+values. `register-backup-plan` rewrites the whole plan when an agent pod
+starts, which turns the option off again.
+
 ## Temporary files
 
 A managed agent writes its temporary files to a volume of its own, mounted at

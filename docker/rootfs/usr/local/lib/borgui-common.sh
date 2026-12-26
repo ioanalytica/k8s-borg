@@ -2,7 +2,8 @@
 #
 # borgui-common.sh — shared helpers for the Borg UI agent-side commands.
 # Sourced (never executed) by run-agent.sh and the /usr/local/bin provisioning
-# commands (register-repo, set-check-schedule, register-backup-plan). Keeps the
+# commands (register-repo, set-check-schedule, set-restore-check-schedule,
+# register-backup-plan). Keeps the
 # critical, security-relevant code — admin authentication and the repository
 # lookup — in ONE place instead of copy-pasted per script.
 #
