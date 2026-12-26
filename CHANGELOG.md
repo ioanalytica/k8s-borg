@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.5.1
+
+* **Borg UI 2.4.15 and a new agent.** The `borg-ui` submodule moves from
+  ecfeb3ff8 to karanhudia/borg-ui's v2.4.15 release. The UI image is `2.4.15`.
+  The agent becomes 0.1.29: the chart's own agents get it with the upgrade,
+  other enrolled agents are offered it. No database migration. New since
+  1.5.0:
+  * **A restore check of chosen paths on an agent repository compares the
+    restored files with the archive** (karanhudia/borg-ui#1773), by size and
+    SHA-256, as the check on the server already does. Before, it only made
+    sure that the paths could be extracted. An agent older than 0.1.29 keeps
+    doing that, and the check's log says so. The comparison reads the chosen
+    paths from the repository a second time.
+  * **A dialog asks about usage analytics** after login, unless the user has
+    answered before or has turned analytics off (karanhudia/borg-ui#1730). No
+    page view or usage event is sent before "Allow analytics". Error reports
+    do not wait for the answer: they are sent until it is "No thanks". Both
+    can be changed in Settings > Preferences.
+  * **Enter verifies the two-factor code** at login (karanhudia/borg-ui#1784).
+  * **HTML notification mails** show names, paths and messages with characters
+    such as `<` and `&` as they are (karanhudia/borg-ui#1778).
+  * **A Borg 2 restore on the server counts its files**, so one that ends with
+    a warning after writing every file is no longer reported as failed
+    (karanhudia/borg-ui#1772).
+  * **Borgmatic export and import** keep a disabled prune disabled, and import
+    both of two repositories with the same directory name
+    (karanhudia/borg-ui#1775, #1776).
+
 ## 1.5.0
 
 Two groups of chart values are gone, and a wrong key name in a `secretRef` now
