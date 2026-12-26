@@ -146,6 +146,10 @@ Secret names (support existing secrets).
 {{- printf "%s-check-schedules" (include "common.names.fullname" .) -}}
 {{- end -}}
 
+{{- define "k8s-borg.restoreCheckSchedulesConfigMapName" -}}
+{{- printf "%s-restore-check-schedules" (include "common.names.fullname" .) -}}
+{{- end -}}
+
 {{- define "k8s-borg.backupSchedulesConfigMapName" -}}
 {{- printf "%s-backup-schedules" (include "common.names.fullname" .) -}}
 {{- end -}}
@@ -380,12 +384,50 @@ off
 {{- end -}}
 
 {{/*
+One borg.restoreCheck entry as set-restore-check-schedule reads it: a JSON
+object with schedule and paths. Empty for an entry without both; one that Borg
+UI or Borg would refuse, or never match, stops the render.
+Usage: include "k8s-borg.restoreCheck.entry" (dict "key" "borg.restoreCheck.default" "entry" .Values.borg.restoreCheck.default)
+*/}}
+{{- define "k8s-borg.restoreCheck.entry" -}}
+{{- $entry := .entry | default dict -}}
+{{- if not (kindIs "map" $entry) -}}
+{{- fail (printf "%s must be a map with schedule and paths, e.g. {schedule: \"off\"}" .key) -}}
+{{- end -}}
+{{- if and $entry.schedule (not (kindIs "string" $entry.schedule)) -}}
+{{- fail (printf "%s.schedule must be a cron in quotes, or \"off\" (got %s)" .key (toJson $entry.schedule)) -}}
+{{- end -}}
+{{- $schedule := include "k8s-borg.schedules.value" $entry.schedule | trim -}}
+{{- $paths := $entry.paths | default list -}}
+{{- if not (kindIs "slice" $paths) -}}
+{{- fail (printf "%s.paths must be a list of paths" .key) -}}
+{{- end -}}
+{{- range $paths -}}
+{{- if or (not (kindIs "string" .)) (not (trim (toString .))) -}}
+{{- fail (printf "%s.paths: %q is no path; quote it if it is meant as text" $.key (toString .)) -}}
+{{- end -}}
+{{- if ne . (trim .) -}}
+{{- fail (printf "%s.paths: %q starts or ends with white space, which Borg UI removes: it would check another path" $.key .) -}}
+{{- end -}}
+{{- if hasPrefix "/" . -}}
+{{- fail (printf "%s.paths: %q starts with a slash. Paths in an archive have none: give %q" $.key . (trimPrefix "/" .)) -}}
+{{- end -}}
+{{- end -}}
+{{- if $schedule -}}
+{{- dict "schedule" $schedule "paths" $paths | toJson -}}
+{{- else if $paths -}}
+{{- fail (printf "%s has paths but no schedule: set %s.schedule to a cron" .key .key) -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 perHost schedule keys that no agent pod applies, one values path per line. The
 keys are pod hostnames: the console pod's is cluster.nodeName (it applies the
-check schedule as an agent, the backup schedule in plan mode; in cronjob mode
-the CronJob takes the backup schedule unless cluster.schedule is set), a node
-pod's "k8s-borg-<node name>" (daemonset.yaml). Node names are not known at
-render time, so any key with that prefix counts while the nodes run as agents.
+check and restore-check schedules as an agent, the backup schedule in plan mode;
+in cronjob mode the CronJob takes the backup schedule unless cluster.schedule is
+set), a node pod's "k8s-borg-<node name>" (daemonset.yaml). Node names are not
+known at render time, so any key with that prefix counts while the nodes run as
+agents.
 */}}
 {{- define "k8s-borg.schedules.unusedKeys" -}}
 {{- $console := and .Values.cluster.enabled (eq .Values.cluster.mode "agent") -}}
@@ -393,6 +435,11 @@ render time, so any key with that prefix counts while the nodes run as agents.
 {{- range $host, $cron := .Values.borg.checkSchedule.perHost }}
 {{- if not (or (and $console (eq $host $.Values.cluster.nodeName)) (and $nodes (hasPrefix "k8s-borg-" $host))) }}
 borg.checkSchedule.perHost.{{ $host }}
+{{- end }}
+{{- end }}
+{{- range $host, $entry := (.Values.borg.restoreCheck | default dict).perHost | default dict }}
+{{- if not (or (and $console (eq $host $.Values.cluster.nodeName)) (and $nodes (hasPrefix "k8s-borg-" $host))) }}
+borg.restoreCheck.perHost.{{ $host }}
 {{- end }}
 {{- end }}
 {{- $console = or (and $console (eq .Values.cluster.backupMode "plan")) (include "k8s-borg.cluster.scheduleFromPerHost" .) -}}
@@ -1006,6 +1053,8 @@ server-side; the password matches the server's INITIAL_ADMIN_PASSWORD.
 {{ include "k8s-borg.env.borgui" (dict "context" $) }}
 - name: BORG_CHECK_SCHEDULE_DIR
   value: /etc/borg-check-schedules
+- name: BORG_RESTORE_CHECK_SCHEDULE_DIR
+  value: /etc/borg-restore-check-schedules
 - name: BORG_BACKUP_SCHEDULE_DIR
   value: /etc/borg-backup-schedules
 - name: BORG_PLAN_RUN_PRUNE
@@ -1064,6 +1113,10 @@ Volumes shared by all backup workloads (SSH, config, NFS source, cache, agent st
   configMap:
     name: {{ include "k8s-borg.checkSchedulesConfigMapName" . }}
     optional: true
+- name: restore-check-schedules
+  configMap:
+    name: {{ include "k8s-borg.restoreCheckSchedulesConfigMapName" . }}
+    optional: true
 - name: backup-schedules
   configMap:
     name: {{ include "k8s-borg.backupSchedulesConfigMapName" . }}
@@ -1089,6 +1142,9 @@ Volume mounts shared by all backup workloads. Requires NODE_NAME in the env.
   subPathExpr: $(NODE_NAME)
 - name: check-schedules
   mountPath: /etc/borg-check-schedules
+  readOnly: true
+- name: restore-check-schedules
+  mountPath: /etc/borg-restore-check-schedules
   readOnly: true
 - name: backup-schedules
   mountPath: /etc/borg-backup-schedules

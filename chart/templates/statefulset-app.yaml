@@ -23,9 +23,10 @@ spec:
       labels: {{- include "k8s-borg.labels" (dict "context" $ "component" "app") | nindent 8 }}
       {{- if eq .Values.cluster.mode "agent" }}
       annotations:
-        # The agent applies its check schedule, and in plan mode its backup
-        # schedule, once, at start.
+        # The agent applies its check and restore-check schedules, and in plan
+        # mode its backup schedule, once, at start.
         checksum/check-schedules: {{ include (print $.Template.BasePath "/configmap-check-schedules.yaml") . | sha256sum }}
+        checksum/restore-check-schedules: {{ include (print $.Template.BasePath "/configmap-restore-check-schedules.yaml") . | sha256sum }}
         {{- if eq .Values.cluster.backupMode "plan" }}
         checksum/backup-schedules: {{ include (print $.Template.BasePath "/configmap-backup-schedules.yaml") . | sha256sum }}
         {{- end }}

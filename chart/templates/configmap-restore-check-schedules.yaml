@@ -1,0 +1,56 @@
+{{- /*
+Copyright IO ANALYTICA.
+SPDX-License-Identifier: AGPL-3.0-only
+
+Restore-check ConfigMap: one JSON object with schedule and paths per pod
+hostname (<hostname>_restore_check_schedule) plus an optional
+default_restore_check_schedule fallback. Mounted read-only at
+BORG_RESTORE_CHECK_SCHEDULE_DIR into every agent pod;
+`set-restore-check-schedule` picks the key matching its own $(hostname).
+Rendered only when the managed agent is enabled and at least one restore check
+is configured.
+*/}}
+{{- $config := .Values.borg.restoreCheck | default dict }}
+{{- $default := include "k8s-borg.restoreCheck.entry" (dict "key" "borg.restoreCheck.default" "entry" $config.default) }}
+{{- $hosts := dict }}
+{{- range $host, $entry := $config.perHost | default dict }}
+{{- if not (kindIs "invalid" $entry) }}
+{{- /* Its ConfigMap key would be the one of the fallback. */}}
+{{- if eq $host "default" }}
+{{- fail "borg.restoreCheck.perHost.default: the entry of all other pods is borg.restoreCheck.default, and no pod can be named \"default\" here" }}
+{{- end }}
+{{- $key := printf "borg.restoreCheck.perHost.%s" $host }}
+{{- $value := include "k8s-borg.restoreCheck.entry" (dict "key" $key "entry" $entry) }}
+{{- if not $value }}
+{{- fail (printf "%s needs a schedule: a cron, or \"off\" for no restore check. An entry replaces borg.restoreCheck.default as a whole" $key) }}
+{{- end }}
+{{- $_ := set $hosts $host $value }}
+{{- end }}
+{{- end }}
+{{- /* The CronJob's backups do not go through Borg UI, which adds the canary. */}}
+{{- if and .Values.cluster.enabled (eq .Values.cluster.mode "agent") (ne .Values.cluster.backupMode "plan") }}
+{{- with get $hosts .Values.cluster.nodeName | default $default }}
+{{- $console := fromJson . }}
+{{- if and (ne $console.schedule "off") (not $console.paths) }}
+{{- fail (printf "borg.restoreCheck: the console pod %q needs paths. Without any, a restore check looks for a canary file that Borg UI adds to the backups of its plans, and cluster.backupMode=cronjob backs up without one. Give borg.restoreCheck.perHost.%s paths or the schedule \"off\"" $.Values.cluster.nodeName $.Values.cluster.nodeName) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if and (include "k8s-borg.anyAgent" .) (or $default $hosts) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "k8s-borg.restoreCheckSchedulesConfigMapName" . }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels: {{- include "common.labels.standard" (dict "customLabels" .Values.commonLabels "context" $) | nindent 4 }}
+  {{- if .Values.commonAnnotations }}
+  annotations: {{- include "common.tplvalues.render" (dict "value" .Values.commonAnnotations "context" $) | nindent 4 }}
+  {{- end }}
+data:
+  {{- with $default }}
+  default_restore_check_schedule: {{ . | quote }}
+  {{- end }}
+  {{- range $host, $value := $hosts }}
+  {{ $host }}_restore_check_schedule: {{ $value | quote }}
+  {{- end }}
+{{- end }}
