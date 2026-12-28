@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.6.0
 
+* **Borg UI 2.4.15.** The pin stays (agent 0.1.29, no database change).
 * **Restore checks from the values.** `borg.restoreCheck` sets the schedule of
   Borg UI's restore check and the paths it restores, for all agent pods
   (`default`) or per pod hostname (`perHost`), as `borg.checkSchedule` does for
