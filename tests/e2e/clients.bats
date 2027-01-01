@@ -257,8 +257,18 @@ blamed_on_repository() {
   with_key stranger
   run borg-init
   blamed_on_repository
-  [[ "$output" == *"Permission denied (publickey)"* ]] || fail "$output"
   ! exists remote || fail "created"
+  # The server's log says why the connection ended, whatever Borg printed.
+  local key
+  key="$(ssh-keygen -lf /root/.ssh/id_stranger.pub | awk '{ print $2 }')"
+  grep -q "Failed publickey for borg .* $key" /tmp/repo-server.log ||
+    fail "the server did not refuse the key: $output"
+  # ssh's "Permission denied" is in the output unless Borg 1 reports the closed
+  # connection first: the race described in the next test.
+  [[ "$output" == *"Permission denied (publickey)"* ]] && return
+  [ "$BORG_VERSION" = "1" ] || fail "$output"
+  [[ "$output" == *"Connection closed by remote host. Is borg working on the server?"* ]] ||
+    fail "$output"
 }
 
 @test "borg-init blames a host that does not answer on the repository" {
