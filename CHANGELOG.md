@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.1
+
+* **Borg UI 2.4.15.** The pin stays (agent 0.1.29, no database change).
+* **Alpine package fixes in the agent image.** The image is built anew and
+  upgrades its base image's packages: sqlite-libs moves from 3.54.1-r1 to
+  3.54.1-r2, which fixes CVE-2026-154739 and CVE-2026-154740, both HIGH, and
+  musl from 1.2.6-r7 to 1.2.6-r9. Upgrading is recommended.
+
 ## 1.6.0
 
 * **Borg UI 2.4.15.** The pin stays (agent 0.1.29, no database change).
