@@ -705,7 +705,7 @@ borgUI:
     ## @param borgUI.image.repository Borg UI server image repository
     repository: ioanalytica/k8s-borg-ui
     ## @param borgUI.image.tag Borg UI server image tag
-    tag: "2.4.15"
+    tag: "2.4.16"
     ## @param borgUI.image.pullPolicy Borg UI server image pull policy
     pullPolicy: IfNotPresent
   ## Startup budget for the database upgrade the entrypoint runs before serving.
@@ -726,6 +726,8 @@ borgUI:
   ## A file read with --set-file (or into a Secret with --from-file) keeps its final
   ## newline. Borg UI creates the admin without surrounding whitespace, and the
   ## reconcile Job and the agents log in with the value as it is, then without it.
+  ## Not Borg UI's default password admin123: on a new install Borg UI lets a login
+  ## with it only replace it, and the reconcile Job stops.
   adminPassword:
     value: ""
     existingSecret: ""
@@ -858,10 +860,10 @@ borgUI:
       secretName: "borgui-tls"
   ## @param borgUI.resources Borg UI server resources
   resources: {}
-  ## FUSE in the Borg UI server. The server mounts through FUSE for three
+  ## FUSE in the Borg UI server. The server mounts through FUSE for four
   ## features: server-side backups of SSH sources (sshfs), cloud mirrors of SSH
-  ## repositories (sshfs), and "Mount archive" (borg mount). Browsing and
-  ## restoring archives do not use it.
+  ## repositories (sshfs), restores to an SSH destination (sshfs), and "Mount
+  ## archive" (borg mount). Browsing archives and other restores do not use it.
   ##
   ## FUSE needs three things in the container: /dev/fuse allowed by the device
   ## cgroup, CAP_SYS_ADMIN, and the setuid fusermount3 (privilege escalation).
@@ -879,11 +881,11 @@ borgUI:
   ##   disabled                    -> not privileged, no privilege escalation,
   ##                                  only the capabilities the entrypoint needs
   ##                                  to set up /data and drop to the borg user;
-  ##                                  the three features above fail, and so does
+  ##                                  the four features above fail, and so does
   ##                                  sudo in the container (package install
   ##                                  commands such as sudo apt-get)
   ##
-  ## @param borgUI.fuse.enabled Let the Borg UI server mount through FUSE (SSH sources, SSH cloud mirrors, Mount archive)
+  ## @param borgUI.fuse.enabled Let the Borg UI server mount through FUSE (SSH sources, SSH cloud mirrors, SSH restore destinations, Mount archive)
   ## @param borgUI.fuse.deviceResource Extended resource of a FUSE device plugin, e.g. squat.ai/fuse; empty runs the container privileged
   fuse:
     enabled: true

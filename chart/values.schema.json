@@ -1413,7 +1413,7 @@
                 "string",
                 "number"
               ],
-              "default": "2.4.15"
+              "default": "2.4.16"
             },
             "pullPolicy": {
               "description": "Borg UI server image pull policy",
@@ -1464,7 +1464,7 @@
           "default": "admin"
         },
         "adminPassword": {
-          "description": "Admin password. Drives the server's INITIAL_ADMIN_PASSWORD *and* agent enrollment login — they must match. Sensitive: value or existingSecret[+existingSecretKey]. A file read with --set-file (or into a Secret with --from-file) keeps its final newline. Borg UI creates the admin without surrounding whitespace, and the reconcile Job and the agents log in with the value as it is, then without it.",
+          "description": "Admin password. Drives the server's INITIAL_ADMIN_PASSWORD *and* agent enrollment login — they must match. Sensitive: value or existingSecret[+existingSecretKey]. A file read with --set-file (or into a Secret with --from-file) keeps its final newline. Borg UI creates the admin without surrounding whitespace, and the reconcile Job and the agents log in with the value as it is, then without it. Not Borg UI's default password admin123: on a new install Borg UI lets a login with it only replace it, and the reconcile Job stops.",
           "type": "object",
           "properties": {
             "value": {
@@ -1775,11 +1775,11 @@
           "default": {}
         },
         "fuse": {
-          "description": "FUSE in the Borg UI server. The server mounts through FUSE for three features: server-side backups of SSH sources (sshfs), cloud mirrors of SSH repositories (sshfs), and \"Mount archive\" (borg mount). Browsing and restoring archives do not use it.\n\nFUSE needs three things in the container: /dev/fuse allowed by the device cgroup, CAP_SYS_ADMIN, and the setuid fusermount3 (privilege escalation). containerd allows /dev/fuse only to privileged containers and to devices a device plugin (or CDI) assigns; a hostPath mount of /dev/fuse is not enough, opening it fails with \"Operation not permitted\". Hence three ways to run:\n\n  enabled, deviceResource \"\"  -> privileged container (the default; works\n                                 on every node, nothing else to install)\n  enabled, deviceResource set -> not privileged: the pod requests one unit\n                                 of the device plugin's FUSE resource and\n                                 gets SYS_ADMIN, privilege escalation and\n                                 AppArmor unconfined (containerd's default\n                                 profile denies mount)\n  disabled                    -> not privileged, no privilege escalation,\n                                 only the capabilities the entrypoint needs\n                                 to set up /data and drop to the borg user;\n                                 the three features above fail, and so does\n                                 sudo in the container (package install\n                                 commands such as sudo apt-get)",
+          "description": "FUSE in the Borg UI server. The server mounts through FUSE for four features: server-side backups of SSH sources (sshfs), cloud mirrors of SSH repositories (sshfs), restores to an SSH destination (sshfs), and \"Mount archive\" (borg mount). Browsing archives and other restores do not use it.\n\nFUSE needs three things in the container: /dev/fuse allowed by the device cgroup, CAP_SYS_ADMIN, and the setuid fusermount3 (privilege escalation). containerd allows /dev/fuse only to privileged containers and to devices a device plugin (or CDI) assigns; a hostPath mount of /dev/fuse is not enough, opening it fails with \"Operation not permitted\". Hence three ways to run:\n\n  enabled, deviceResource \"\"  -> privileged container (the default; works\n                                 on every node, nothing else to install)\n  enabled, deviceResource set -> not privileged: the pod requests one unit\n                                 of the device plugin's FUSE resource and\n                                 gets SYS_ADMIN, privilege escalation and\n                                 AppArmor unconfined (containerd's default\n                                 profile denies mount)\n  disabled                    -> not privileged, no privilege escalation,\n                                 only the capabilities the entrypoint needs\n                                 to set up /data and drop to the borg user;\n                                 the four features above fail, and so does\n                                 sudo in the container (package install\n                                 commands such as sudo apt-get)",
           "type": "object",
           "properties": {
             "enabled": {
-              "description": "Let the Borg UI server mount through FUSE (SSH sources, SSH cloud mirrors, Mount archive)",
+              "description": "Let the Borg UI server mount through FUSE (SSH sources, SSH cloud mirrors, SSH restore destinations, Mount archive)",
               "type": [
                 "boolean",
                 "integer",

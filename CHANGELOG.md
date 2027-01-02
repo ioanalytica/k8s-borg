@@ -1,5 +1,76 @@
 # Changelog
 
+## 1.6.2
+
+Borg UI 2.4.16 fixes seven security issues, which are public now: upgrade soon,
+above all if people other than admins use your Borg UI, and update agents
+outside the cluster too.
+
+* **Borg UI 2.4.16 and a new agent.** The `borg-ui` submodule moves from
+  v2.4.15 to karanhudia/borg-ui's v2.4.16 release. The UI image is `2.4.16`.
+  The agent becomes 0.1.30: the chart's own agents get it with the upgrade,
+  other enrolled agents are offered it.
+* **Security fixes in Borg UI:**
+  * **GHSA-rmg8-fc7j-cf38:** a login with the default password `admin123` can
+    only replace that password. Before, only the web UI insisted on it, the
+    API did not.
+  * **GHSA-8ff4-2fxh-7j4f:** an SSH repository address that `ssh` could read
+    as an option is refused, on the server and on agents from 0.1.30 on.
+  * **GHSA-76cj-qm7w-c5gx:** the destination of an operator's restore is
+    checked again when the restore starts, so swapping the folder for a link
+    no longer leads it out of the mount points.
+  * **GHSA-r2pv-8wvw-6v8q:** only admins can read archives that hold Borg UI's
+    own data, because its secret key is in them.
+  * **GHSA-7r5m-955m-gpm4:** Borg UI's data directory stays off limits to
+    non-admins when a second mount also leads to it.
+  * **GHSA-5xgq-v522-rg37:** downloads and live updates use a 60-second token
+    in their address instead of the login token, and each user has a limited
+    number of live streams.
+  * **GHSA-39j5-h5j8-46mr:** error details of restoring Borg UI itself are
+    shown to admins only.
+* **Upgrade notes:**
+  * **A new install with `admin123` as its configured admin password stops.**
+    The reconcile Job says so and names the way out: configure another
+    `borgUI.adminPassword` and upgrade the release, and the next run sets it
+    in Borg UI. An install whose first-login password step is done keeps
+    working; if its admin still has `admin123`, change that in Borg UI, then
+    configure the new password.
+  * **A placeholder such as `{hostname}` in the user or host part of an SSH
+    repository address is refused.** Write the real name into
+    `borg.repoBase`. Placeholders in the path and in archive names stay
+    allowed.
+  * **A login token in an address (`?token=`)** still works and logs a
+    warning. Scripts send it in the `X-Borg-Authorization` header, or ask
+    `POST /api/auth/url-token` for a short-lived one.
+  * **Operators and viewers can no longer browse or restore from a repository
+    that holds a "This machine" backup.** The chart turns "This machine" off.
+* **Two database migrations**, applied on startup: the Alembic head moves from
+  a7c9e1f3b5d2 to e1b7c3a9d5f4. They store the type `ssh` on server-side SSH
+  repositories that were saved as `local`, and add the mark for repositories
+  that hold Borg UI's own data. Borg UI refuses to start on a database a newer
+  release has migrated: going back to 1.6.1 needs the database backup from
+  before the upgrade.
+* **Also new in Borg UI since 2.4.15:**
+  * **Cancelling a Borg 1 job over SSH** no longer leaves its `ssh` and the
+    repository lock behind (karanhudia/borg-ui#1809), and neither does a mount
+    that times out (karanhudia/borg-ui#1802).
+  * **Borg UI keeps answering while it tidies its history** after a prune
+    (karanhudia/borg-ui#1792).
+  * **Backup reports and stale backup alerts** no longer show the user name or
+    password in a repository address (karanhudia/borg-ui#1781).
+  * **A plan's restore check on an agent repository** waits for a running
+    archive listing instead of failing (karanhudia/borg-ui#1788).
+  * **rclone:** a sync no longer replaces a cloud copy with another repository
+    or with a folder that holds none (karanhudia/borg-ui#1806), and the server
+    can restore from an rclone repository (karanhudia/borg-ui#1801).
+  * **Repositories on SSH** can be restored to an SSH destination
+    (karanhudia/borg-ui#1800).
+  * **MQTT** connects when the broker starts after Borg UI
+    (karanhudia/borg-ui#1797).
+* **The FUSE notes name restores to an SSH destination.** They mount through
+  sshfs, so they fail with `borgUI.fuse.enabled: false`, as before; the chart's
+  comments had left them out.
+
 ## 1.6.1
 
 * **Borg UI 2.4.15.** The pin stays (agent 0.1.29, no database change).
