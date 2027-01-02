@@ -20,6 +20,9 @@ and the PAT Secret. Channels and k8s objects are kept in memory.
                       compared as sent; a login hands out the bearer token
                       "jwt-1", a password change with it as current_password
                       replaces it, and a minted PAT is "new-pat"
+  FAKE_PASSWORD_STEP  "open": the admin's first-login password step is open, as
+                      on a fresh install. As in Borg UI 2.4.16 on, a login with
+                      the default password "admin123" may then only replace it
   FAKE_SA_TOKEN       the bearer token the k8s routes accept (default "sa-token")
 
 Every request is appended to FAKE_DIR/requests as one JSON line
@@ -38,7 +41,10 @@ FAIL = {r.strip() for r in os.environ.get("FAKE_FAIL", "").split(",") if r.strip
 FAIL_CODE = int(os.environ.get("FAKE_FAIL_CODE") or 422)
 FAIL_BODY = os.environ.get("FAKE_FAIL_BODY")
 HEALTH = int(os.environ.get("FAKE_HEALTH") or 200)
-admin = {"password": os.environ.get("FAKE_ADMIN_PASS", "admin-pw")}
+admin = {"password": os.environ.get("FAKE_ADMIN_PASS", "admin-pw"),
+         "step_open": os.environ.get("FAKE_PASSWORD_STEP") == "open"}
+DEFAULT_PASSWORD = "admin123"
+MUST_CHANGE = {"detail": {"key": "backend.errors.auth.defaultPasswordMustChange"}}
 SA_TOKEN = os.environ.get("FAKE_SA_TOKEN", "sa-token")
 K8S = re.compile(r"^/api/v1/namespaces/[^/]+/(configmaps|secrets)/([^/]+)$")
 k8s = {}
@@ -141,6 +147,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(401, {"detail": {"key": "backend.errors.auth.invalidCredentials"}})
         if self.headers.get("Authorization") not in ("Bearer " + PAT, "Bearer jwt-1"):
             return self.reply(401, {"detail": "unauthorized"})
+        if (admin["step_open"] and admin["password"] == DEFAULT_PASSWORD
+                and self.headers["Authorization"] == "Bearer jwt-1"
+                and path not in ("/api/auth/me", "/api/auth/change-password")):
+            return self.reply(403, MUST_CHANGE)
         if path == "/api/auth/me":
             return self.reply(200, {"username": "admin"})
 
@@ -152,14 +162,18 @@ class Handler(BaseHTTPRequestHandler):
         if route == "POST /api/auth/change-password":
             if body.get("current_password") != admin["password"]:
                 return self.reply(400, {"detail": "backend.errors.auth.currentPasswordIncorrect"})
-            admin["password"] = body["new_password"]
+            if body["new_password"] == DEFAULT_PASSWORD:
+                return self.reply(400, MUST_CHANGE)
+            admin.update(password=body["new_password"], step_open=False)
             return self.reply(200, {"message": "Password changed successfully"})
         if route == "GET /api/settings/tokens":
             return self.reply(200, [])
         if route == "POST /api/settings/tokens":
             return self.reply(200, {"token": "new-pat"})
-        if route in ("POST /api/auth/password-setup/skip", "PUT /api/settings/system",
-                     "PUT /api/settings/cache/settings"):
+        if route == "POST /api/auth/password-setup/skip":
+            admin["step_open"] = False
+            return self.reply(200, {})
+        if route in ("PUT /api/settings/system", "PUT /api/settings/cache/settings"):
             return self.reply(200, {})
 
         if route == "GET /api/notifications":

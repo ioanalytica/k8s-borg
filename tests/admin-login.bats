@@ -115,7 +115,7 @@ bearer() {
   [ "$(changes)" = '{"current_password":"admin123","new_password":"  "}' ] || fail "changes: $(changes)"
 }
 
-@test "reconcile: a configured password that is the default one is accepted with a warning" {
+@test "reconcile: a configured password that is the default one is accepted with a warning once the password step is done" {
   FAKE_ADMIN_PASS=admin123 start_server
   for pass in admin123 $'admin123\n'; do
     : >"$TMP/requests"
@@ -125,6 +125,41 @@ bearer() {
       || fail "$stderr"
     [ -z "$(changes)" ] || fail "the password was changed: $(changes)"
   done
+}
+
+@test "reconcile: a configured password that is the default one stops the run while the password step is open" {
+  # A fresh install: Borg UI 2.4.16 on lets this login only replace the password.
+  FAKE_ADMIN_PASS=admin123 FAKE_PASSWORD_STEP=open start_server
+  for pass in admin123 $'admin123\n'; do
+    : >"$TMP/requests"
+    BORG_UI_ADMIN_PASS="$pass" reconcile
+    [ "$status" -eq 1 ] || fail "status $status: $output $stderr"
+    [[ "$stderr" == *"FATAL: the configured admin password is Borg UI's default one"*"configure another password (borgUI.adminPassword)"* ]] \
+      || fail "$stderr"
+    [ "$(jq -r .path "$TMP/requests" | tail -n 1)" = /api/auth/password-setup/skip ] \
+      || fail "requests after the refusal: $(jq -r .path "$TMP/requests")"
+    [ -z "$(changes)" ] || fail "the password was changed: $(changes)"
+  done
+  # The way out the message names: the next run has another password.
+  BORG_UI_ADMIN_PASS=admin-pw reconcile
+  [ "$status" -eq 0 ] || fail "status $status: $output $stderr"
+  [[ "$output" == *"Admin password rotated to the configured value."*"Minted admin PAT"* ]] || fail "$output"
+}
+
+@test "reconcile: a fresh install with a password of its own passes the open password step" {
+  FAKE_PASSWORD_STEP=open start_server
+  BORG_UI_ADMIN_PASS=admin-pw reconcile
+  [ "$status" -eq 0 ] || fail "status $status: $output $stderr"
+  [ "$(jq -r 'select(.path == "/api/auth/password-setup/skip") | .method' "$TMP/requests")" = POST ] \
+    || fail "the password step was not closed: $(jq -r .path "$TMP/requests")"
+  [[ "$output" == *"Minted admin PAT"* ]] || fail "$output"
+}
+
+@test "reconcile: a failing password step does not stop a run with another password" {
+  FAKE_FAIL="POST /api/auth/password-setup/skip" FAKE_FAIL_CODE=500 start_server
+  BORG_UI_ADMIN_PASS=admin-pw reconcile
+  [ "$status" -eq 0 ] || fail "status $status: $output $stderr"
+  [[ "$output" == *"Minted admin PAT"* ]] || fail "$output"
 }
 
 @test "reconcile: the default password is warned about also when the PAT is reused" {

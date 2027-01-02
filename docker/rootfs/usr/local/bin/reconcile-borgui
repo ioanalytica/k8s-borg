@@ -251,9 +251,11 @@ echo "Server healthy."
 # The configured admin password as Borg UI strips it (Python's strip): Borg UI
 # creates the first admin from INITIAL_ADMIN_PASSWORD without its surrounding
 # whitespace (2.3.0 on), and a value read with --set-file or --from-file keeps
-# its final newline. One that is the default password stays accepted, as it
-# always was (refusing it would break such installs), but it is said on every
-# run, also when a valid PAT skips the admin login.
+# its final newline. One that is the default password stays accepted where the
+# first-login password step is done (refusing it would break such installs), but
+# it is said on every run, also when a valid PAT skips the admin login. While the
+# step is open, as on a fresh install, Borg UI 2.4.16 on lets a login with the
+# default password only replace it, and the run stops after the login below.
 admin_pass_stripped=""
 if [ -n "${BORG_UI_ADMIN_PASS:-}" ]; then
   admin_pass_stripped=$(BORG_UI_ADMIN_PASS="$BORG_UI_ADMIN_PASS" python3 -c '
@@ -303,7 +305,12 @@ print(json.dumps({"current_password": os.environ["BORG_UI_ADMIN_DEFAULT_PASS"],
     jauth=(-H "Authorization: Bearer ${jwt}")
     echo "Admin password rotated to the configured value."
   else
-    request "POST /api/auth/password-setup/skip" "$(api auth/password-setup/skip)" -X POST "${jauth[@]}" >/dev/null || true
+    # Borg UI refuses this for the default password (2.4.16 on), and every other
+    # call of this login with it. Any other failure does not matter here.
+    if ! request "POST /api/auth/password-setup/skip" "$(api auth/password-setup/skip)" -X POST "${jauth[@]}" >/dev/null \
+       && grep -q 'HTTP 403' "$WORK/reason" && grep -q 'defaultPasswordMustChange' "$WORK/body"; then
+      fatal "the configured admin password is Borg UI's default one, which Borg UI accepts only to replace it — configure another password (borgUI.adminPassword) and upgrade the release; the next run sets it in Borg UI"
+    fi
   fi
 
   # revoke stale (dead) PATs of the same name, then mint a fresh one
